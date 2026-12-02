@@ -508,6 +508,17 @@ body.lay2 .rm-units.many{grid-template-columns:repeat(auto-fill,minmax(130px,1fr
 
 /* Açık tema: sarı yazılar açık zeminde okunur kalsın */
 .tema-acik .anc-pill.warn,.tema-acik .anc-st.warn b,.tema-acik .chip.demo,.tema-acik .chip.uy.uyari,.tema-acik .leaflet-tooltip b,.tema-acik .map-ctrl button[aria-pressed="true"],.tema-acik .map-note,.tema-acik .menu-btn[aria-expanded="true"],.tema-acik .note.warn,.tema-acik .osd.bl,.tema-acik .ov-head small.lit,.tema-acik .rm-head small.lit,.tema-acik .rt-legs .no,.tema-acik .rt-ov h4 span,.tema-acik .stage-ctrl .on svg,.tema-acik .wx-ico{color:#9a5600}
+
+/* Güvenlik: tekne hub'ındaki Meross sensörleri (ev köprüsü bulut üzerinden okur; Bluetooth gerekmez) */
+.guv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.guv-b{display:flex;justify-content:space-between;font-family:var(--f-display);font-size:13px;font-weight:600;color:var(--muted)}
+.guv-b small{font-weight:500;font-size:11.5px}
+.gs{display:flex;align-items:center;gap:10px;min-height:40px;border-bottom:1px solid color-mix(in srgb,var(--line) 50%,transparent)}
+.gs:last-child{border-bottom:0}
+.gs .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gs b{font-weight:600;color:var(--ok)}.gs.al b{color:var(--danger)}.gs.of b,.gs.of .n{color:var(--muted)}
+.gs.al{background:color-mix(in srgb,var(--danger) 12%,transparent);border-radius:10px;padding:0 8px}
+.gs .p{font:500 11.5px var(--f-mono);color:var(--muted);min-width:38px;text-align:right}.gs .p.z{color:var(--danger)}
 </style>
 
 <div class="app">
@@ -565,6 +576,7 @@ body.lay2 .rm-units.many{grid-template-columns:repeat(auto-fill,minmax(130px,1fr
           <div><b id="eT1">--</b><small>Dış</small></div><div><b id="eT2">--</b><small>İç</small></div>
           <div><b id="eHum">--</b><small>Nem</small></div><div><b id="ePre">--</b><small>hPa</small></div>
         </div>
+        <div class="guv" id="guv" hidden aria-live="polite"><span class="guv-b">Güvenlik <small id="guvSrc">uzaktan</small></span><div id="guvL"></div></div>
       </div>
     </div>
     <div class="pins" id="pins" hidden></div>
@@ -2102,6 +2114,25 @@ $('#bigChk').onchange=e=>{UICFG.big=e.target.checked;try{localStorage.setItem(UI
 applyUI();
 $('#verTxt').textContent=VER;
 renderZones();renderMaps();setConn('demo');renderLayout();init3D();drawNav();drawBatt();loadWind(true);
+
+/* ---- Güvenlik sensörleri (Meross tekne hub'ı) ---- */
+const GUV_TABAN=((window.hesap&&hesap.SUNUCU)||'https://aksi-hesap.aksongur.workers.dev')+'/kopru/ihost';
+async function guvTazele(){const tok=camTok();if(!tok)return;
+  try{const r=await fetch(GUV_TABAN+'/cihazlar',{cache:'no-store',headers:{Authorization:'Bearer '+tok},signal:AbortSignal.timeout(15000)});if(!r.ok)throw 0;
+    const j=await r.json(),ls=(j.cihazlar||[]).filter(c=>String(c.id).startsWith('merossh:')&&/tekne/i.test(c.hub||''));
+    const el=document.getElementById('guv');el.hidden=!ls.length;if(!ls.length)return;
+    const sira={duman:0,su:1,kapi:2};ls.sort((a,b)=>(sira[a.alarmTur]??3)-(sira[b.alarmTur]??3));
+    document.getElementById('guvL').innerHTML=ls.map(c=>{const al=c.alarmTur!=='kapi'&&c.alarm===true,of=!c.cevrimici;
+      const t=of?'Çevrimdışı':c.alarmTur==='kapi'?(c.alarm?'Açık':c.alarm===false?'Kapalı':'--'):c.alarmTur==='su'?(c.alarm?'Su var!':c.alarm===false?'Kuru':'--'):(c.alarm?'Duman!':c.sessiz?'Susturuldu':c.alarm===false?'Normal':'--');
+      const p=typeof c.pil==='number'?`<span class="p${c.pil<=20?' z':''}">%${c.pil}</span>`:'';
+      return `<div class="gs${al?' al':''}${of?' of':''}"><span class="n">${esc(c.ad)}</span><b>${t}</b>${p}</div>`}).join('');
+    document.getElementById('guvSrc').textContent='uzaktan · '+new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+    for(const c of ls){const k=String(c.id).split(':').pop();
+      uyari('mr-'+k,c.alarmTur!=='kapi'&&c.alarm===true,c.ad+': '+(c.alarmTur==='su'?'sintinede su':'duman algılandı'),'tehlike');
+      uyari('mr-pil-'+k,typeof c.pil==='number'&&c.pil<=20,c.ad+': pil zayıf (%'+c.pil+')','uyari')}
+  }catch(e){const s=document.getElementById('guvSrc');if(s)s.textContent='ulaşılamıyor'}}
+guvTazele();setInterval(()=>{if(!document.hidden)guvTazele()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)guvTazele()});
 </script>
 <script>/* Ana betik three/Leaflet (defer) yüklendikten sonra çalışır; genel kapsamda klasik betik olarak */
 addEventListener('DOMContentLoaded',function(){var s=document.createElement('script');s.text=document.getElementById('ana-kod').text;document.head.appendChild(s)});
