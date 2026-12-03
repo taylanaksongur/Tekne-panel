@@ -47,7 +47,7 @@ setInterval(draw,66);
 navigator.geolocation?.watchPosition(p=>{hdg=Number.isFinite(p.coords.heading)?p.coords.heading:null;spd=p.coords.speed},()=>{},{enableHighAccuracy:true});
 let bekci=0;
 const kisa=u=>{try{const x=new URL(u,location.href);return x.host.split('.')[0]+'…/'+x.pathname.split('/').pop()}catch(e){return String(u).slice(-30)}};
-const kayit=[];function L(t){kayit.push(t);if(kayit.length>22)kayit.splice(9,1);$('#log').textContent=kayit.join('\n')}
+const kayit=[];function L(t){kayit.push(t);if(kayit.length>24)kayit.splice(12,1);$('#log').textContent=kayit.join('\n')}
 async function mbIle(url,my){
   const t0=performance.now(),T=()=>((performance.now()-t0)/1000).toFixed(1)+'s ';let asama='liste';
   const adim=a=>{asama=a;L(T()+a);clearTimeout(bekci);bekci=setTimeout(()=>{if(my===run&&!frame)st('mediabunny takıldı: '+asama+' (15 sn)')},15000)};
@@ -67,12 +67,16 @@ async function mbIle(url,my){
   adim('görüntü izi');const tr=await input.getPrimaryVideoTrack();if(!tr)throw new Error('Görüntü izi yok');
   L(T()+'kodek: '+tr.codec+' '+(await tr.getCodecParameterString()||''));
   adim('kodek desteği');if(!await tr.canDecode())throw new Error('Bu cihaz '+tr.codec+' çözemiyor');
-  adim('zaman');const first=await tr.getFirstTimestamp(),end=await tr.computeDuration({skipLiveWait:true});L(T()+'aralık '+(end-first).toFixed(1)+' sn');
+  adim('liste süresi');
+  const sure=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
+  const meta=await sure(tr.getDurationFromMetadata({skipLiveWait:true}),5000);L(T()+'liste süresi: '+(meta==null?'yok/zaman aşımı':meta.toFixed(1)+' sn'));
+  sure(tr.getFirstTimestamp(),8000).then(x=>{if(my===run)L(T()+'(bilgi) ilk zaman: '+(x==null?'zaman aşımı':x.toFixed(2)))});
+  const bas=meta!=null&&meta>4?meta-4:undefined;
   adim('ilk kare');const sink=new CanvasSink(tr,{poolSize:3});
   let t0f=null,w0=0,n=0;
-  for await(const f of sink.canvases(Math.max(first,end-3))){
+  for await(const f of sink.canvases(bas)){
     if(my!==run)return;
-    if(t0f===null){t0f=f.timestamp;w0=performance.now();cv.width=f.canvas.width;cv.height=f.canvas.height;clearTimeout(bekci);L(T()+'ilk kare geldi')}
+    if(t0f===null){t0f=f.timestamp;w0=performance.now();cv.width=f.canvas.width;cv.height=f.canvas.height;clearTimeout(bekci);L(T()+'ilk kare geldi · zaman '+f.timestamp.toFixed(2))}
     let w=(f.timestamp-t0f)*1000-(performance.now()-w0);
     if(w<-1500||w>8000){t0f=f.timestamp;w0=performance.now();w=0}
     if(w>0)await bekle(w);
