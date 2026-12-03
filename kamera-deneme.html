@@ -40,7 +40,9 @@ setInterval(draw,66);
 navigator.geolocation?.watchPosition(p=>{hdg=Number.isFinite(p.coords.heading)?p.coords.heading:null;spd=p.coords.speed},()=>{},{enableHighAccuracy:true});
 const bekle=ms=>new Promise(r=>setTimeout(r,ms));
 async function start(){
-  const my=++run;temizle();let url='',adim='adres';
+  const my=++run;temizle();let url='',adim='adres',asama='';
+  setTimeout(()=>{if(my!==run||frame||yedek)return;neden='canvas 10 sn içinde görüntü vermedi ('+adim+' · '+asama+')';const m=++run;temizle();
+    if(!url)return st('Hata: '+neden);videoyla(url,m).catch(e=>st('Hata: '+e.message+' · '+neden))},10000);
   try{
     const tok=localStorage.getItem('aksi-oturum');if(!tok)throw new Error('Önce Aksi\'ye giriş yapın (aksi.systems).');
     if(!('VideoDecoder' in window))throw new Error('Bu tarayıcıda WebCodecs yok.');
@@ -52,10 +54,10 @@ async function start(){
     url=j.sd||j.hd;adim='yayın '+new URL(url).protocol+'//'+new URL(url).host;
     st('Yayın açılıyor…');
     input=new Input({formats:ALL_FORMATS,source:new UrlSource(url)});
-    const tr=await input.getPrimaryVideoTrack();if(!tr)throw new Error('Görüntü izi yok');
-    if(!await tr.canDecode())throw new Error('Bu video kodeği çözülemiyor');
-    const end=await tr.computeDuration({skipLiveWait:true});
-    const sink=new CanvasSink(tr,{poolSize:3});
+    asama='liste';const tr=await input.getPrimaryVideoTrack();if(!tr)throw new Error('Görüntü izi yok');
+    asama='kodek';if(!await tr.canDecode())throw new Error('Bu video kodeği çözülemiyor');
+    asama='süre';const end=await tr.computeDuration({skipLiveWait:true});
+    asama='kare';const sink=new CanvasSink(tr,{poolSize:3});
     let t0=null,w0=0,n=0;
     for await(const f of sink.canvases(Math.max(await tr.getFirstTimestamp(),end-3))){
       if(my!==run)return;
