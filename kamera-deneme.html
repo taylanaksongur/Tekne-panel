@@ -1,0 +1,64 @@
+<!doctype html><html lang="tr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kamera deneme (canvas)</title>
+<style>body{margin:0;background:#05060d;color:#dfe3ff;font:15px system-ui;padding:env(safe-area-inset-top) 10px 20px}
+canvas{width:100%;display:block;background:#000;border-radius:10px}
+button{font:inherit;min-height:44px;padding:0 14px;margin:8px 6px 0 0;border-radius:10px;border:1px solid #2c3670;background:#121a44;color:inherit}
+button[aria-pressed=true]{background:#3a4cc0}#st{color:#8c94c9;word-break:break-word}</style>
+<h3>Canvas kamera denemesi</h3>
+<canvas id="cv" width="1280" height="720"></canvas>
+<div><button data-c="on" aria-pressed="true">Ön</button><button data-c="arka" aria-pressed="false">Arka</button>
+<button id="lines" aria-pressed="true">Yanaşma çizgileri</button><button id="shot">Kare yakala</button></div>
+<p id="st">Başlıyor…</p>
+<script type="module">
+const $=s=>document.querySelector(s),cv=$('#cv'),g=cv.getContext('2d');
+const API='https://imou-kamera.aksongur.workers.dev';
+let cam='on',run=0,input=null,frame=null,lines=true,hdg=null,spd=null;
+const st=t=>$('#st').textContent=t;
+function draw(){
+  const W=cv.width,H=cv.height;g.fillStyle='#000';g.fillRect(0,0,W,H);if(frame)g.drawImage(frame,0,0,W,H);
+  if(lines){g.lineWidth=5;
+    // temsili kılavuz: mesafe kalibrasyonu yapılmadı
+    for(const [a,b,c] of [[1,.84,'#ff5a5a'],[.84,.7,'#ffc531'],[.7,.56,'#3ddc84']]){g.strokeStyle=c;g.beginPath();
+      for(const d of [-1,1]){const x=y=>W/2+d*W*(.06+(y-.45)*.62);g.moveTo(x(a),H*a);g.lineTo(x(b),H*b);g.lineTo(x(b)-d*W*.05,H*b)}g.stroke()}}
+  g.fillStyle='rgba(0,0,0,.55)';g.fillRect(0,0,W,56);g.fillStyle='#fff';g.font='600 30px system-ui';g.textBaseline='middle';
+  g.fillText('Yön '+(hdg==null?'--':Math.round(hdg)+'°')+'    Hız '+(spd==null?'--':(spd*1.94384).toFixed(1)+' kn')+'    '+(cam==='on'?'ÖN':'ARKA'),20,29)}
+setInterval(draw,66);
+navigator.geolocation?.watchPosition(p=>{hdg=Number.isFinite(p.coords.heading)?p.coords.heading:null;spd=p.coords.speed},()=>{},{enableHighAccuracy:true});
+const bekle=ms=>new Promise(r=>setTimeout(r,ms));
+async function start(){
+  const my=++run;input?.dispose();input=null;frame=null;
+  try{
+    const tok=localStorage.getItem('aksi-oturum');if(!tok)throw new Error('Önce Aksi\'ye giriş yapın (aksi.systems).');
+    if(!('VideoDecoder' in window))throw new Error('Bu tarayıcıda WebCodecs yok.');
+    st('Yayın adresi alınıyor…');
+    const r=await fetch(API+'/live?cam='+cam,{headers:{Authorization:'Bearer '+tok},cache:'no-store'});const j=await r.json();
+    if(!r.ok)throw new Error(j.error||'Sunucu hatası '+r.status);
+    const {Input,UrlSource,ALL_FORMATS,CanvasSink}=await import('https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/+esm');
+    if(my!==run)return;
+    st('Yayın açılıyor…');
+    input=new Input({formats:ALL_FORMATS,source:new UrlSource(j.sd||j.hd)});
+    const tr=await input.getPrimaryVideoTrack();if(!tr)throw new Error('Görüntü izi yok');
+    if(!await tr.canDecode())throw new Error('Bu video kodeği çözülemiyor');
+    const end=await tr.computeDuration({skipLiveWait:true});
+    const sink=new CanvasSink(tr,{poolSize:3});
+    let t0=null,w0=0,n=0;
+    for await(const f of sink.canvases(Math.max(await tr.getFirstTimestamp(),end-3))){
+      if(my!==run)return;
+      if(t0===null){t0=f.timestamp;w0=performance.now();cv.width=f.canvas.width;cv.height=f.canvas.height}
+      let w=(f.timestamp-t0)*1000-(performance.now()-w0);
+      if(w<-1500||w>8000){t0=f.timestamp;w0=performance.now();w=0}
+      if(w>0)await bekle(w);
+      if(my!==run)return;
+      frame=f.canvas;if(n++%30===0)st('Canlı · '+cv.width+'×'+cv.height+' · '+n+' kare')}
+    st('Yayın bitti.');
+  }catch(e){if(my===run)st('Hata: '+e.message)}
+}
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cam=b.dataset.c;document.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',x===b));start()});
+$('#lines').onclick=e=>{lines=!lines;e.target.setAttribute('aria-pressed',lines)};
+$('#shot').onclick=()=>cv.toBlob(async b=>{const f=new File([b],'tekne-'+Date.now()+'.png',{type:'image/png'});
+  if(navigator.canShare?.({files:[f]}))return navigator.share({files:[f]}).catch(()=>{});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;a.click()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){run++;input?.dispose();input=null}else start()});
+start();
+</script></html>
