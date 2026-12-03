@@ -45,7 +45,7 @@ self.addEventListener('fetch',e=>{
   let u;try{u=new URL(req.url)}catch(x){return}
   if(u.origin===location.origin){
     if(!u.href.startsWith(kok))return;            /* /Aksi/ betikleri (hesap) hiç dokunulmaz */
-    if(u.pathname.endsWith('/kamera-deneme.html'))return; /* deneme sayfası ana sayfa önbelleğine karışmasın */
+    if(/\/(kamera|canvas)-deneme\.html$/.test(u.pathname))return; /* deneme sayfası ana sayfa önbelleğine karışmasın */
     if(req.mode==='navigate'||u.pathname.endsWith('/index.html')||u.href===kok){e.respondWith(htmlIstegi(e));return}
     if(VERI.test(u.pathname)){e.respondWith(eskiyiVer(e));return}
     return}
