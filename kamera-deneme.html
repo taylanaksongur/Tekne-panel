@@ -52,7 +52,7 @@ async function start(){
     st('Yayın adresi alınıyor…');
     const r=await fetch(API+'/live?cam='+cam,{headers:{Authorization:'Bearer '+tok},cache:'no-store'});const j=await r.json();
     if(!r.ok)throw new Error(j.error||'Sunucu hatası '+r.status);
-    if(my!==run)return;neden='mediabunny kapalı';await videoyla(url,my);
+    if(my!==run)return;url=j.sd||j.hd;if(!url)throw new Error('Yayın adresi gelmedi');await videoyla(url,my);
   }catch(e){if(my!==run)return;neden=e.message+' ('+adim+')';if(!url)return st('Hata: '+neden);input?.dispose();input=null;videoyla(url,my).catch(()=>st('Hata: '+neden))}
 }
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cam=b.dataset.c;deneme=0;document.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',x===b));start()});
