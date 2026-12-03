@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="The Moon">
 <meta name="theme-color" content="#0f1430">
 <style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<script src="kamera-canvas.js" defer></script>
 </head>
 <body>
 <title>The Moon Tekne Paneli</title>
@@ -312,6 +313,7 @@ dl.spec dt{color:var(--muted)}dl.spec dd{margin:0}
 .osd.tl{top:8px;left:10px}.osd.tr{top:8px;right:10px}.osd.bl{bottom:8px;left:10px;color:var(--warm)}
 .osd.br{bottom:6px;right:6px;pointer-events:auto}
 .osd .chip{background:rgba(15,20,48,.72);text-shadow:none;font-family:var(--f-body)}
+.kcb{height:34px;padding:0 10px;margin-right:6px;border-radius:9px;background:rgba(15,20,48,.72);color:#fff;font:600 12px var(--f-body,system-ui)}.kcb[aria-pressed=true]{background:#3a4cc0}.kcb[hidden]{display:none}body.big .kcb{height:44px}
 .fsb{width:34px;height:34px;border-radius:9px;background:rgba(15,20,48,.72);color:#fff;display:grid;place-items:center}
 .osd .rec{width:9px;height:9px;border-radius:50%;background:var(--danger);animation:blink 1.4s infinite}
 @keyframes blink{50%{opacity:.25}}
@@ -1972,12 +1974,12 @@ const CAMAPI='https://imou-kamera.aksongur.workers.dev';
 const CAMS=[{id:'on',name:'Ön kamera'},{id:'arka',name:'Arka kamera'}];
 const CAMKEY='tekne-kamera-v2';let CAMCFG={pass:'',q:'sd',ar:'169'};
 try{const j=JSON.parse(localStorage.getItem(CAMKEY)||'null');if(j)CAMCFG=Object.assign(CAMCFG,j)}catch(e){}if(CAMCFG.pass){CAMCFG.pass='';try{localStorage.setItem(CAMKEY,JSON.stringify(CAMCFG))}catch(e){}}
-const CAMST={};CAMS.forEach(c=>CAMST[c.id]={hls:null,url:'',on:false,busy:false,fail:0,vw:0,vh:0});
+const CAMST={};CAMS.forEach(c=>CAMST[c.id]={kc:null,kcHata:false,hls:null,url:'',on:false,busy:false,fail:0,vw:0,vh:0});
 const FS_ICO='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 $('#cams').innerHTML=CAMS.map(c=>`<div class="screen" id="scr-${c.id}"><canvas id="cv-${c.id}" width="960" height="540" aria-label="${c.name} görüntüsü"></canvas><video id="vid-${c.id}" muted playsinline webkit-playsinline autoplay disablepictureinpicture hidden aria-label="${c.name} canlı görüntü"></video>
   <div class="ld" id="ld-${c.id}" hidden>Bağlanıyor…</div>
   <div class="osd tl"><i class="rec"></i>${c.id==='on'?'ÖN · BAŞ':'ARKA · KIÇ'}</div><div class="osd tr" id="osdT-${c.id}"></div><div class="osd bl" id="osdB-${c.id}">ÖRNEK · 3B model görüntüsü</div>
-  <div class="osd br"><span class="chip demo" id="camChip-${c.id}">● Örnek</span><button type="button" class="fsb" data-fs="${c.id}" aria-label="${c.name}: tam ekran" title="Tam ekran (çift dokun)">${FS_ICO}</button></div>
+  <div class="osd br"><span class="chip demo" id="camChip-${c.id}">● Örnek</span><button type="button" class="kcb" data-kc="gece" hidden>Gece</button><button type="button" class="kcb" data-kc="acik">Canvas</button><button type="button" class="fsb" data-fs="${c.id}" aria-label="${c.name}: tam ekran" title="Tam ekran (çift dokun)">${FS_ICO}</button></div>
   <div class="err" id="err-${c.id}" hidden><strong>Görüntü alınamadı</strong><span id="errT-${c.id}">Kamera çevrimdışı olabilir.</span><button class="btn ghost" type="button" data-retry="${c.id}" style="justify-self:center;margin-top:6px">Tekrar dene</button></div></div>`).join('');
 /* en-boy oranı: 16:9 (kamera sensörü), yayının kendi oranı ya da 4:3 */
 function camAR(id){if(CAMCFG.ar==='43')return 4/3;if(CAMCFG.ar==='src'){const s=CAMST[id];if(camLive()&&s.vw>0&&s.vh>0)return s.vw/s.vh}return 16/9}
@@ -2007,14 +2009,30 @@ CAMS.forEach(c=>{const el=$('#scr-'+c.id);let lt=0,lx=0,ly=0;
   el.addEventListener('pointerup',e=>{if(e.pointerType==='mouse'||e.target.closest('button'))return;const now=Date.now();
     if(now-lt<380&&Math.hypot(e.clientX-lx,e.clientY-ly)<40){lt=0;fire()}else{lt=now;lx=e.clientX;ly=e.clientY}});
   el.addEventListener('dblclick',e=>{if(e.target.closest('button'))return;e.preventDefault();fire()})});
+/* ---------- Canvas (mediabunny): görüntü canvas'a çizilir; üstüne yön, hız, saat; gece görüşü ---------- */
+const kcAcik=()=>!!(window.KameraCanvas&&KameraCanvas.ayar('acik',false)&&KameraCanvas.destek());
+function kcDugme(){const k=window.KameraCanvas,ac=!!(k&&k.ayar('acik',false)),d=!!(k&&k.destek());
+  document.querySelectorAll('[data-kc=acik]').forEach(b=>{b.setAttribute('aria-pressed',ac&&d);b.disabled=!d;b.title=d?'Görüntüyü canvas ile çiz':'Bu tarayıcı Canvas desteklemiyor'});
+  document.querySelectorAll('[data-kc=gece]').forEach(b=>{b.hidden=!(ac&&d);b.setAttribute('aria-pressed',!!(k&&k.ayar('gece',false)))})}
+function kcTik(k){const on=!KameraCanvas.ayar(k,false);KameraCanvas.ayarla(k,on);kcDugme();
+  if(k==='acik')CAMS.forEach(c=>{const s=CAMST[c.id];camStop(c.id);s.kcHata=false;s.fail=0;camUI(c.id,'load')});
+  else CAMS.forEach(c=>{const s=CAMST[c.id];if(s.kc)s.kc.gece(on)})}
+function kcOsd(g,W,H){const fs=Math.max(14,Math.round(H/22)),gps=NAV.src!=='demo'&&NAV.lastT&&Date.now()-NAV.lastT<30000;
+  const t=(gps?String(Math.round(NAV.cog||0)%360).padStart(3,'0')+'°':'---°')+'  ·  '+(gps?(NAV.sog||0).toFixed(1).replace('.',','):'--')+' kn  ·  '+new Date().toLocaleTimeString('tr-TR');
+  g.save();g.font='600 '+fs+'px "IBM Plex Mono",ui-monospace,monospace';g.textAlign='center';g.textBaseline='middle';
+  const w=g.measureText(t).width+fs*1.4,h=fs*1.8,x=W/2,y=H*.13+h/2;
+  g.fillStyle='rgba(5,8,24,.6)';g.beginPath();g.roundRect?g.roundRect(x-w/2,y-h/2,w,h,h/2):g.rect(x-w/2,y-h/2,w,h);g.fill();
+  g.fillStyle='#fff';g.fillText(t,x,y);g.restore()}
+document.querySelectorAll('[data-kc]').forEach(b=>b.onclick=e=>{e.stopPropagation();if(window.KameraCanvas)kcTik(b.dataset.kc)});
+if(window.KameraCanvas)kcDugme();else addEventListener('load',kcDugme);
 document.querySelectorAll('[data-retry]').forEach(b=>b.onclick=()=>{const s=CAMST[b.dataset.retry];s.fail=0;camStop(b.dataset.retry);camStart(b.dataset.retry)});
 const camTok=()=>{try{return localStorage.getItem('aksi-oturum')||''}catch(e){return ''}};
 const camLive=()=>!!camTok();
 function camUI(id,state,msg){const live=camLive(),v=$('#vid-'+id);
-  $('#cv-'+id).hidden=live;v.hidden=!live;$('#ld-'+id).hidden=state!=='load'||!live;$('#err-'+id).hidden=state!=='err';if(msg)$('#errT-'+id).textContent=msg;
+  $('#cv-'+id).hidden=live;v.hidden=!live||!!CAMST[id].kc;$('#ld-'+id).hidden=state!=='load'||!live;$('#err-'+id).hidden=state!=='err';if(msg)$('#errT-'+id).textContent=msg;
   const ch=$('#camChip-'+id);ch.className='chip '+(!live?'demo':state==='play'?'live':'demo');ch.textContent=!live?'● Kapalı':state==='play'?'● Canlı':state==='err'?'● Bağlantı yok':'● Bağlanıyor';
-  const s=CAMST[id];$('#osdB-'+id).textContent=!live?'ÖRNEK · 3B model görüntüsü':'CANLI · '+(CAMCFG.q==='hd'?'HD':'SD')+(s.vw?' · '+s.vw+'×'+s.vh:'')}
-function camStop(id){const s=CAMST[id],v=$('#vid-'+id);s.on=false;if(s.hls){s.hls.destroy();s.hls=null}v.pause();v.removeAttribute('src');try{v.load()}catch(e){}}
+  const s=CAMST[id];$('#osdB-'+id).textContent=!live?'ÖRNEK · 3B model görüntüsü':(s.kc?'CANVAS · ':'CANLI · ')+(CAMCFG.q==='hd'?'HD':'SD')+(s.vw?' · '+s.vw+'×'+s.vh:'')}
+function camStop(id){const s=CAMST[id],v=$('#vid-'+id);s.on=false;if(s.kc){s.kc.dur();s.kc=null}if(s.hls){s.hls.destroy();s.hls=null}v.pause();v.removeAttribute('src');try{v.load()}catch(e){}}
 let hlsP=null;const HLS_URL='https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
 function loadHls(){if(window.Hls)return Promise.resolve();if(!hlsP)hlsP=new Promise(ok=>{const e=document.createElement('script');e.src=HLS_URL;e.onload=ok;e.onerror=()=>{hlsP=null;ok()};document.head.appendChild(e)});return hlsP}
 async function camStart(id){const s=CAMST[id];if(s.on||s.busy||!camLive())return;s.busy=true;camUI(id,'load');
@@ -2023,6 +2041,10 @@ async function camStart(id){const s=CAMST[id];if(s.on||s.busy||!camLive())return
     const url=CAMCFG.q==='hd'?(j.hd||j.sd):(j.sd||j.hd);if(!url)throw new Error('Yayın adresi gelmedi');
     if(!isVis('kamera')){s.busy=false;camUI(id,'load');return}
     const v=$('#vid-'+id);s.url=url;s.on=true;
+    if(kcAcik()&&!s.kcHata){v.hidden=true;s.kc=KameraCanvas.ac({url,kap:$('#scr-'+id),canli:true,sigdir:'fill',gece:KameraCanvas.ayar('gece',false),ciz:kcOsd,
+      durum:(t,b)=>{if(!s.kc)return;
+        if(t==='oynuyor'){s.fail=0;s.vw=b.w;s.vh=b.h;fitCams();camUI(id,'play')}
+        else if(t==='hata'){s.kcHata=true;toast('Canvas açılamadı ('+b.mesaj+'); normal görüntüye geçildi');camStop(id);s.fail=0;camUI(id,'load')}}});return}
     v.onplaying=()=>{s.fail=0;camUI(id,'play')};v.onloadedmetadata=v.onresize=()=>{if(v.videoWidth){s.vw=v.videoWidth;s.vh=v.videoHeight;fitCams();if(!v.paused)camUI(id,'play')}};
     await loadHls();if(!s.on)return;
     if(window.Hls&&Hls.isSupported()){const h=new Hls({liveSyncDurationCount:2,manifestLoadingMaxRetry:4,levelLoadingMaxRetry:4});s.hls=h;
