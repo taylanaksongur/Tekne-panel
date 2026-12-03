@@ -14,22 +14,22 @@ button[aria-pressed=true]{background:#3a4cc0}#st{color:#8c94c9;word-break:break-
 const $=s=>document.querySelector(s),cv=$('#cv'),g=cv.getContext('2d');
 const API='https://imou-kamera.aksongur.workers.dev';
 const v=$('#v');let hls=null,yedek=false,neden='';
-function mod(y){yedek=y;v.hidden=!y;cv.style.cssText=y?'position:absolute;inset:0;height:100%;background:transparent;pointer-events:none':'';$('#shot').hidden=y}
+function mod(y){yedek=y;v.hidden=!y;cv.style.cssText=y?'position:absolute;inset:0;height:100%;pointer-events:none':''}
 async function videoyla(url,my){mod(true);
-  st('Video ile deneniyor… canvas olmadı: '+neden);
-  const hata=x=>{if(my===run)st('Video hatası: '+x+' · canvas: '+neden)};
+  st('Video açılıyor…');
+  const hata=x=>{if(my===run)st('Video hatası: '+x)};
   v.onerror=()=>hata('oynatıcı '+(v.error?.code??''));
   setTimeout(()=>{if(my===run&&v.readyState<3)hata('15 sn içinde görüntü gelmedi')},15000);
   if(!window.Hls)await new Promise(ok=>{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';e.onload=e.onerror=ok;document.head.appendChild(e)});
   if(my!==run)return;
   if(window.Hls?.isSupported()){hls=new Hls();hls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)hata(d.details+' '+(d.response?.code??''))});hls.loadSource(url);hls.attachMedia(v)}
   else v.src=url;
-  v.onplaying=()=>{cv.width=v.videoWidth||1280;cv.height=v.videoHeight||720;st('Video + çizgi katmanı · canvas olmadı: '+neden)};v.play().catch(()=>{})}
+  v.onplaying=()=>{cv.width=v.videoWidth||1280;cv.height=v.videoHeight||720;st('Video → canvas · '+cv.width+'×'+cv.height)};v.play().catch(()=>{})}
 function temizle(){input?.dispose();input=null;hls?.destroy();hls=null;v.removeAttribute('src');v.load();frame=null;mod(false)}
 let cam='on',run=0,input=null,frame=null,lines=true,hdg=null,spd=null;
 const st=t=>$('#st').textContent=t;
 function draw(){
-  const W=cv.width,H=cv.height;g.clearRect(0,0,W,H);if(!yedek){g.fillStyle='#000';g.fillRect(0,0,W,H)}if(frame)g.drawImage(frame,0,0,W,H);
+  const W=cv.width,H=cv.height;g.clearRect(0,0,W,H);g.fillStyle='#000';g.fillRect(0,0,W,H);const k=yedek?(v.readyState>=2?v:null):frame;if(k)g.drawImage(k,0,0,W,H);
   if(lines){g.lineWidth=5;
     // temsili kılavuz: mesafe kalibrasyonu yapılmadı
     for(const [a,b,c] of [[1,.84,'#ff5a5a'],[.84,.7,'#ffc531'],[.7,.56,'#3ddc84']]){g.strokeStyle=c;g.beginPath();
@@ -41,40 +41,20 @@ navigator.geolocation?.watchPosition(p=>{hdg=Number.isFinite(p.coords.heading)?p
 const bekle=ms=>new Promise(r=>setTimeout(r,ms));
 async function start(){
   const my=++run;temizle();let url='',adim='adres',asama='';
-  setTimeout(()=>{if(my!==run||frame||yedek)return;neden='canvas 10 sn içinde görüntü vermedi ('+adim+' · '+asama+')';const m=++run;temizle();
-    if(!url)return st('Hata: '+neden);videoyla(url,m).catch(e=>st('Hata: '+e.message+' · '+neden))},10000);
   try{
     const tok=localStorage.getItem('aksi-oturum');if(!tok)throw new Error('Önce Aksi\'ye giriş yapın (aksi.systems).');
     if(!('VideoDecoder' in window))throw new Error('Bu tarayıcıda WebCodecs yok.');
     st('Yayın adresi alınıyor…');
     const r=await fetch(API+'/live?cam='+cam,{headers:{Authorization:'Bearer '+tok},cache:'no-store'});const j=await r.json();
     if(!r.ok)throw new Error(j.error||'Sunucu hatası '+r.status);
-    const {Input,UrlSource,ALL_FORMATS,CanvasSink}=await import('https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/+esm');
-    if(my!==run)return;
-    url=j.sd||j.hd;adim='yayın '+new URL(url).protocol+'//'+new URL(url).host;
-    st('Yayın açılıyor…');
-    input=new Input({formats:ALL_FORMATS,source:new UrlSource(url)});
-    asama='liste';const tr=await input.getPrimaryVideoTrack();if(!tr)throw new Error('Görüntü izi yok');
-    asama='kodek';if(!await tr.canDecode())throw new Error('Bu video kodeği çözülemiyor');
-    asama='süre';const end=await tr.computeDuration({skipLiveWait:true});
-    asama='kare';const sink=new CanvasSink(tr,{poolSize:3});
-    let t0=null,w0=0,n=0;
-    for await(const f of sink.canvases(Math.max(await tr.getFirstTimestamp(),end-3))){
-      if(my!==run)return;
-      if(t0===null){t0=f.timestamp;w0=performance.now();cv.width=f.canvas.width;cv.height=f.canvas.height}
-      let w=(f.timestamp-t0)*1000-(performance.now()-w0);
-      if(w<-1500||w>8000){t0=f.timestamp;w0=performance.now();w=0}
-      if(w>0)await bekle(w);
-      if(my!==run)return;
-      frame=f.canvas;if(n++%30===0)st('Canlı · '+cv.width+'×'+cv.height+' · '+n+' kare')}
-    st('Yayın bitti.');
+    if(my!==run)return;neden='mediabunny kapalı';await videoyla(url,my);
   }catch(e){if(my!==run)return;neden=e.message+' ('+adim+')';if(!url)return st('Hata: '+neden);input?.dispose();input=null;videoyla(url,my).catch(()=>st('Hata: '+neden))}
 }
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cam=b.dataset.c;document.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',x===b));start()});
 $('#lines').onclick=e=>{lines=!lines;e.target.setAttribute('aria-pressed',lines)};
-$('#shot').onclick=()=>cv.toBlob(async b=>{const f=new File([b],'tekne-'+Date.now()+'.png',{type:'image/png'});
+$('#shot').onclick=()=>{try{cv.toBlob(async b=>{const f=new File([b],'tekne-'+Date.now()+'.png',{type:'image/png'});
   if(navigator.canShare?.({files:[f]}))return navigator.share({files:[f]}).catch(()=>{});
-  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;a.click()});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;a.click()})}catch(e){st('Kare yakalanamadı: '+e.name)}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){run++;temizle()}else start()});
 start();
 </script></html>
