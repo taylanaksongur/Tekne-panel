@@ -24,7 +24,7 @@ function izle(hataBildir){const kopya=document.createElement('canvas');let son=0
     else if(n-son>450){son=n;const k=sira++%BOLGE.length;try{kopya.kaynak=g.canvas;sonuc[k]={t:performance.now(),l:tara(kopya,W,H,k)}}catch(e){sonuc[k]=null}}
     const kutular=birlestir(sonuc.flatMap(a=>a&&n-a.t<3200?a.l:[]));if(!kutular.length)return;
     /* görüntü kutuya esnetildiği için yazı boyu ekrandaki boya göre */
-    const r=g.canvas.getBoundingClientRect(),sx=r.width?W/r.width:1,sy=r.height?H/r.height:1,fy=11*sy;
+    const cw=g.canvas.clientWidth,ch=g.canvas.clientHeight,sx=cw?W/cw:1,sy=ch?H/ch:1,fy=11*sy;
     g.save();g.font='600 '+fy+'px system-ui,sans-serif';g.textBaseline='middle';g.textAlign='left';
     for(const d of kutular){const c=d.categories[0],a=AD[c.categoryName],b=d.boundingBox;if(!a)continue;
       g.strokeStyle=a[1];g.lineWidth=2*sx;g.strokeRect(b.originX,b.originY,b.width,b.height);
