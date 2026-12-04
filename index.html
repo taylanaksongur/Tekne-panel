@@ -1983,7 +1983,7 @@ const FS_ICO='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke
 $('#cams').innerHTML=CAMS.map(c=>`<div class="screen" id="scr-${c.id}"><canvas id="cv-${c.id}" width="960" height="540" aria-label="${c.name} görüntüsü"></canvas><video id="vid-${c.id}" muted playsinline webkit-playsinline autoplay disablepictureinpicture hidden aria-label="${c.name} canlı görüntü"></video>
   <div class="ld" id="ld-${c.id}" hidden>Bağlanıyor…</div>
   <div class="osd ust"><span class="ust-ad"><i class="rec"></i>${c.id==='on'?'ÖN · BAŞ':'ARKA · KIÇ'}</span><span class="ust-hiz" id="osdH-${c.id}" hidden></span><span id="osdT-${c.id}"></span></div><div class="osd bl" id="osdB-${c.id}">ÖRNEK · 3B model görüntüsü</div>
-  <div class="osd br"><span class="chip demo" id="camChip-${c.id}">● Örnek</span><button type="button" class="kcb" data-kc="tanima" hidden>Tanıma</button><button type="button" class="kcb" data-kc="acik">Canvas</button><button type="button" class="fsb" data-fs="${c.id}" aria-label="${c.name}: tam ekran" title="Tam ekran (çift dokun)">${FS_ICO}</button></div>
+  <div class="osd br"><span class="chip demo" id="camChip-${c.id}">● Örnek</span><button type="button" class="kcb" data-kc="guclu" hidden>Güçlü</button><button type="button" class="kcb" data-kc="tanima" hidden>Tanıma</button><button type="button" class="kcb" data-kc="acik">Canvas</button><button type="button" class="fsb" data-fs="${c.id}" aria-label="${c.name}: tam ekran" title="Tam ekran (çift dokun)">${FS_ICO}</button></div>
   <div class="err" id="err-${c.id}" hidden><strong>Görüntü alınamadı</strong><span id="errT-${c.id}">Kamera çevrimdışı olabilir.</span><button class="btn ghost" type="button" data-retry="${c.id}" style="justify-self:center;margin-top:6px">Tekrar dene</button></div></div>`).join('');
 /* en-boy oranı: 16:9 (kamera sensörü), yayının kendi oranı ya da 4:3 */
 function camAR(id){if(CAMCFG.ar==='43')return 4/3;if(CAMCFG.ar==='src'){const s=CAMST[id];if(camLive()&&s.vw>0&&s.vh>0)return s.vw/s.vh}return 16/9}
@@ -2017,9 +2017,11 @@ CAMS.forEach(c=>{const el=$('#scr-'+c.id);let lt=0,lx=0,ly=0;
 const kcAcik=()=>!!(window.KameraCanvas&&KameraCanvas.ayar('acik',false)&&KameraCanvas.destek());
 function kcDugme(){const k=window.KameraCanvas,ac=!!(k&&k.ayar('acik',false)),d=!!(k&&k.destek());
   document.querySelectorAll('[data-kc=acik]').forEach(b=>{b.setAttribute('aria-pressed',ac&&d);b.disabled=!d;b.title=d?'Görüntüyü canvas ile çiz':'Bu tarayıcı Canvas desteklemiyor'});
+  document.querySelectorAll('[data-kc=guclu]').forEach(b=>{b.hidden=!(ac&&d&&k.ayar('tanima',false));b.setAttribute('aria-pressed',!!(k&&k.ayar('guclu',false)))});
   document.querySelectorAll('[data-kc=tanima]').forEach(b=>{b.hidden=!(ac&&d);b.setAttribute('aria-pressed',!!(k&&k.ayar('tanima',false)))});kcUst()}
 function kcTik(k){const on=!KameraCanvas.ayar(k,false);KameraCanvas.ayarla(k,on);kcDugme();
   if(k==='acik')CAMS.forEach(c=>{const s=CAMST[c.id];camStop(c.id);s.kcHata=false;s.fail=0;camUI(c.id,'load')});
+  else if(k==='guclu'){for(const i in kcIz)delete kcIz[i];if(on)toast('Güçlü model ilk seferde yaklaşık 50 MB indirir')}
   else if(on&&window.AksiTanima){toast('Tanıma yükleniyor…');AksiTanima.yukle().catch(()=>toast('Tanıma modeli yüklenemedi'))}}
 /* üst satır: kamera adı · yön ve hız · saat (Canvas açıkken) */
 function kcUst(){const gps=NAV.src!=='demo'&&NAV.lastT&&Date.now()-NAV.lastT<30000,ac=kcAcik();
@@ -2028,7 +2030,7 @@ function kcUst(){const gps=NAV.src!=='demo'&&NAV.lastT&&Date.now()-NAV.lastT<300
   CAMS.forEach(c=>{const h=$('#osdH-'+c.id),o=$('#osdT-'+c.id);if(h){h.hidden=!ac;h.textContent=t}if(o)o.textContent=tz})}
 const kcIz={};
 function kcCiz(id){return(g,W,H)=>{if(!window.AksiTanima||!KameraCanvas.ayar('tanima',false))return;
-  (kcIz[id]||(kcIz[id]=AksiTanima.izle(()=>toast('Tanıma modeli yüklenemedi')))).ciz(g,W,H)}}
+  (kcIz[id]||(kcIz[id]=KameraCanvas.ayar('guclu',false)?AksiTanima.izleGuclu(m=>{if(m.hata)toast('Güçlü model çalışmadı: '+m.hata)}):AksiTanima.izle(()=>toast('Tanıma modeli yüklenemedi')))).ciz(g,W,H)}}
 document.querySelectorAll('[data-kc]').forEach(b=>b.onclick=e=>{e.stopPropagation();if(window.KameraCanvas)kcTik(b.dataset.kc)});
 if(window.KameraCanvas)kcDugme();else addEventListener('load',kcDugme);
 document.querySelectorAll('[data-retry]').forEach(b=>b.onclick=()=>{const s=CAMST[b.dataset.retry];s.fail=0;camStop(b.dataset.retry);camStart(b.dataset.retry)});
