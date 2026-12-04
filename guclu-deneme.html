@@ -1,0 +1,28 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Güçlü tanıma denemesi</title>
+<style>body{margin:0;padding:10px;background:#0f1430;color:#e8ecff;font:15px system-ui,sans-serif;display:grid;gap:10px;max-width:900px;margin:auto}[hidden]{display:none!important}
+.s{display:flex;gap:8px;flex-wrap:wrap}button,label.b{min-height:44px;padding:0 14px;border-radius:11px;border:1px solid #2c3670;background:#20295a;color:inherit;font:600 14px system-ui;display:inline-flex;align-items:center}button[aria-pressed=true]{background:#4a63ff}
+#e{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}a{color:#4fc3ff}</style>
+<script src="kamera-canvas.js" defer></script><script src="tanima.js" defer></script></head><body>
+<a href="./">‹ Tekne paneli</a>
+<div class="s"><button id="mH">Hafif</button><button id="mG">Güçlü</button><button data-c="on">Ön kamera</button><button data-c="arka">Arka kamera</button><label class="b">Fotoğraf dene<input id="f" type="file" accept="image/*" hidden></label></div>
+<div id="d">Model seç, sonra kamera ya da fotoğraf.</div><div id="e"></div>
+<script>
+addEventListener('DOMContentLoaded',()=>{
+const $=s=>document.querySelector(s),e=$('#e'),d=t=>$('#d').textContent=t;
+let G=true,kc=null,iz=null,kaynak=null,zaman=0,resimCv=null,ms=[];
+const bildir=m=>{if(!G)return;if(m.hata)d('Model hatası: '+m.hata);else if(m.hazir)d('Güçlü model hazır.');else if(m.ms){ms.push(m.ms);d('Güçlü: kare başına '+m.ms+' ms · bulunan '+m.sonuc.length)}};
+const yeni=()=>{iz=G?AksiTanima.izleGuclu(bildir):AksiTanima.izle(()=>d('Hafif model yüklenemedi'));if(!G)d('Hafif model')};
+function dur(){if(kc){kc.dur();kc=null}clearInterval(zaman);e.textContent=''}
+async function ac(k){kaynak=k;dur();yeni();
+  if(typeof k!=='string'){resimCv=document.createElement('canvas');resimCv.width=k.width;resimCv.height=k.height;resimCv.style.cssText='width:100%;height:100%';e.style.aspectRatio=k.width+'/'+k.height;e.append(resimCv);
+    const g=resimCv.getContext('2d'),cizer=()=>{g.drawImage(k,0,0);iz.ciz(g,k.width,k.height)};cizer();zaman=setInterval(cizer,500);return}
+  d('Kamera bağlanıyor…');
+  try{const r=await fetch('https://imou-kamera.aksongur.workers.dev/live?cam='+k,{headers:{Authorization:'Bearer '+(localStorage.getItem('aksi-oturum')||'')},cache:'no-store'}),j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.error||'Kamera açılamadı (Aksi girişi gerekli olabilir)');if(kaynak!==k)return;
+    kc=KameraCanvas.ac({url:j.sd||j.hd,kap:e,canli:true,sigdir:'fill',ciz:(g,W,H)=>iz.ciz(g,W,H),durum:(t,b)=>{if(t==='oynuyor')e.style.aspectRatio=b.w+'/'+b.h;if(t==='hata')d(b.mesaj)}})}catch(x){d(x.message)}}
+function sec(g){G=g;$('#mG').setAttribute('aria-pressed',g);$('#mH').setAttribute('aria-pressed',!g);if(kaynak)ac(kaynak)}
+$('#mH').onclick=()=>sec(false);$('#mG').onclick=()=>sec(true);sec(true);
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>ac(b.dataset.c));
+$('#f').onchange=async x=>{const f=x.target.files[0];if(f)ac(await createImageBitmap(f))};
+});
+</script></body></html>
