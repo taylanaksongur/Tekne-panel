@@ -1,11 +1,12 @@
 /* Aksi · Tanıma: canvas karesinde insan, tekne, araç vb. (MediaPipe EfficientDet-Lite2, tamamen cihazda). */
 (()=>{
-const SURUM='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-const MODEL='https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2/int8/1/efficientdet_lite2.tflite';
+/* Dosyalar bu sitede (tanima/ klasörü; MediaPipe 0.10.14, Apache 2.0): dış adres engelli ağlarda da yüklenir. */
+const KOK=new URL('tanima/',document.currentScript.src).href;
+const MODEL=KOK+'efficientdet_lite2_int8.tflite';
 const AD={person:['İnsan','#ff5a5a'],boat:['Gemi/Tekne','#4fc3ff'],car:['Araba','#ffbf5e'],truck:['Kamyon','#ffbf5e'],bus:['Otobüs','#ffbf5e'],motorcycle:['Motosiklet','#ffbf5e'],bicycle:['Bisiklet','#ffbf5e'],bird:['Kuş','#36d39a'],dog:['Köpek','#36d39a'],cat:['Kedi','#36d39a']};
 let p=null,det=null;
-function yukle(){return p||(p=(async()=>{const m=await import(SURUM+'/vision_bundle.mjs');
-  const fs=await m.FilesetResolver.forVisionTasks(SURUM+'/wasm');
+function yukle(){return p||(p=(async()=>{const m=await import(KOK+'vision_bundle.mjs');
+  const fs=await m.FilesetResolver.forVisionTasks(KOK+'wasm');
   det=await m.ObjectDetector.createFromOptions(fs,{baseOptions:{modelAssetPath:MODEL},runningMode:'IMAGE',scoreThreshold:.3,maxResults:15,categoryAllowlist:Object.keys(AD)})})().catch(e=>{p=null;throw e}))}
 /* Küçük/uzak nesneler için sırayla tam kare ve büyütülmüş parçalar taranır: [x,y,genişlik] oranı */
 const BOLGE=[[0,0,1],[0,.35,.5],[.25,.35,.5],[.5,.35,.5],[.25,.5,.5]];
