@@ -26,7 +26,11 @@ export default {
     if (new URL(req.url).pathname !== "/ships" || req.method !== "POST")
       return new Response("Bulunamadi", { status: 404, headers: cors });
     if (origin && !izinli.includes(origin)) return new Response("Yasak", { status: 403, headers: cors });
-    const res = await env.AIS.get(env.AIS.idFromName("tek")).fetch(req);
+    // Bölge başına bir bağlantı (yaklaşık 1°x1°): farklı denizlerdeki tekneler birbirinin merkezini değiştirmez.
+    // İstanbul çevresi eski "tek" nesnesinde kalır.
+    let ad = "tek";
+    try { const q = await req.clone().json(); if (Number.isFinite(q.lat) && Number.isFinite(q.lon)) { const b = `${Math.round(q.lat)}:${Math.round(q.lon)}`; if (b !== "41:29") ad = "b" + b; } } catch { }
+    const res = await env.AIS.get(env.AIS.idFromName(ad)).fetch(req);
     const out = new Response(res.body, res);
     for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
     return out;

@@ -687,9 +687,9 @@ body.lay2 .rm-units.many{grid-template-columns:repeat(auto-fill,minmax(130px,1fr
         <div class="scenes" id="scenes"></div>
         <h3 style="margin-top:16px">Tekne</h3>
         <dl class="spec">
-          <dt>Ad</dt><dd>The Moon</dd>
-          <dt>Model</dt><dd>Lena 32 · hardtop</dd>
-          <dt>Bağlama limanı</dt><dd>Tuzla (L.TUZLA)</dd>
+          <dt>Ad</dt><dd id="tk-ad">The Moon</dd>
+          <dt>Model</dt><dd id="tk-model">Lena 32 · hardtop</dd>
+          <dt>Bağlama limanı</dt><dd id="tk-liman">Tuzla (L.TUZLA)</dd>
           <dt>Motor</dt><dd>300 hp dıştan takma</dd>
           <dt>Kontrol ünitesi</dt><dd>Labobinx xRoute</dd>
           <dt>Panel sürümü</dt><dd id="verTxt" style="font-family:var(--f-mono)"></dd>
@@ -2168,5 +2168,16 @@ addEventListener('DOMContentLoaded',function(){var s=document.createElement('scr
 /* Servis çalışanı: kapatmak için sw.js içindeki KAPALI=true */
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){})});</script>
 
+<script>/* Sihirbazla kurulan evlerin teknesi: ad, liman, harita merkezi ve AIS yarıçapı plandan */
+addEventListener('load',function(){var h=window.hesap;if(!h||!h.oturumVar()||h.anaEv())return;   /* ana kod DOMContentLoaded'da eklenir; load sonrası NAV/AIS hazır */
+h.ortak.oku('plan').then(function(o){var t=o&&o.veri&&o.veri.tekne;if(!t||!t.ad)return;
+  document.title=t.ad+' Tekne Paneli';var m=document.querySelector('meta[name=apple-mobile-web-app-title]');if(m)m.content=t.ad;
+  var e=document.getElementById('tk-ad');if(e)e.textContent=t.ad;e=document.getElementById('tk-liman');if(e)e.textContent=t.liman||'—';
+  e=document.getElementById('tk-model');if(e)e.textContent=t.model||'—';
+  if(typeof AIS!=='undefined'&&t.aisMil)AIS.nm=t.aisMil;
+  if(typeof NAV!=='undefined'&&NAV.src==='demo'&&isFinite(t.lat)&&isFinite(t.lon)){NAV.lat=t.lat;NAV.lon=t.lon;
+    try{if(typeof map!=='undefined'&&map)map.setView([t.lat,t.lon])}catch(x){}}
+}).catch(function(){})});
+</script>
 </body>
 </html>
