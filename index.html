@@ -2170,7 +2170,14 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
 
 <script>/* Sihirbazla kurulan evlerin teknesi: ad, liman, harita merkezi ve AIS yarıçapı plandan */
 addEventListener('load',function(){var h=window.hesap;if(!h||!h.oturumVar()||h.anaEv())return;   /* ana kod DOMContentLoaded'da eklenir; load sonrası NAV/AIS hazır */
-h.ortak.oku('plan').then(function(o){var t=o&&o.veri&&o.veri.tekne;if(!t||!t.ad)return;
+h.ortak.oku('plan').catch(function(){return null}).then(function(o){var t=o&&o.veri&&o.veri.tekne;
+  if(!t||!t.ad){ /* tekne henüz kurulmadı: örnek tekne olarak dene; Bluetooth bağlanmadıkça düğmeler yalnız ekranda değişir */
+    var e=document.getElementById('tk-ad');if(e)e.textContent='Örnek tekne';e=document.getElementById('tk-liman');if(e)e.textContent='—';e=document.getElementById('tk-model');if(e)e.textContent='—';
+    document.title='Örnek tekne';var n=document.createElement('div');
+    n.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));z-index:50;background:#181f45;border:1px solid #ffbf5e;color:#eef0ff;border-radius:14px;padding:10px 14px;font:14px/1.4 system-ui;width:min(92vw,560px);box-sizing:border-box;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.4)';
+    var y=h.kullanici&&h.kullanici()&&h.kullanici().rol==='yonetici';
+    n.innerHTML='<span style="flex:1"><b>Örnek tekne</b> · denemek için. Bluetooth bağlanmadan düğmeler yalnız ekranda değişir.</span>'+(y?'<a href="/Aksi/kurulum.html" style="color:#ffbf5e;white-space:nowrap">Teknemi kur</a>':'')+'<button aria-label="Kapat" style="background:none;border:0;color:#8c94c9;font-size:18px;cursor:pointer">✕</button>';
+    n.querySelector('button').onclick=function(){n.remove()};document.body.appendChild(n);return}
   document.title=t.ad+' Tekne Paneli';var m=document.querySelector('meta[name=apple-mobile-web-app-title]');if(m)m.content=t.ad;
   var e=document.getElementById('tk-ad');if(e)e.textContent=t.ad;e=document.getElementById('tk-liman');if(e)e.textContent=t.liman||'—';
   e=document.getElementById('tk-model');if(e)e.textContent=t.model||'—';
