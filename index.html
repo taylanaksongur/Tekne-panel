@@ -306,6 +306,7 @@ dl.spec dt{color:var(--muted)}dl.spec dd{margin:0}
 /* Kameralar: iki görüntü kaydırmasız sığar; boyutu fitCams() hesaplar (--cw) */
 .cams{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;height:100%;min-height:0;overflow:hidden;place-content:center;justify-items:center}
 .cams.yan{grid-template-columns:repeat(2,auto)}
+.screen[hidden]{display:none}.camsec{position:absolute;z-index:3;top:34px;left:8px;background:rgba(15,20,48,.72)}.camsec button{height:34px;min-width:52px;padding:0 12px;border-radius:8px;border:0;background:transparent;color:#fff;font:600 12px var(--f-body,system-ui)}.camsec button[aria-pressed=true]{background:#3a4cc0}body.big .camsec button{height:44px}
 .screen{position:relative;width:var(--cw,min(100cqw,calc((100cqh - 6px)/2*16/9)));aspect-ratio:var(--ar,16/9);max-width:100%;border-radius:12px;overflow:hidden;background:#05081a;border:1px solid var(--line);touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .screen canvas,.screen img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 /* video kutuya tam oturur: kutu kameranın gerçek en-boy oranında, sıkıştırılmış SD yayın da doğru görünür */
@@ -1979,21 +1980,28 @@ const CAMS=[{id:'on',name:'Ön kamera'},{id:'arka',name:'Arka kamera'}];
 const CAMKEY='tekne-kamera-v2';let CAMCFG={pass:'',q:'sd',ar:'169'};
 try{const j=JSON.parse(localStorage.getItem(CAMKEY)||'null');if(j)CAMCFG=Object.assign(CAMCFG,j)}catch(e){}if(CAMCFG.pass){CAMCFG.pass='';try{localStorage.setItem(CAMKEY,JSON.stringify(CAMCFG))}catch(e){}}
 const CAMST={};CAMS.forEach(c=>CAMST[c.id]={kc:null,kcHata:false,hls:null,url:'',on:false,busy:false,fail:0,vw:0,vh:0});
+/* tek kamera gösterilir; Ön/Arka seçimi bu cihazda hatırlanır (yalnız seçili kamera yayın çeker) */
+let camSec=(()=>{try{const v=localStorage.getItem('tekne-kamera-sec');return CAMS.some(c=>c.id===v)?v:'on'}catch(e){return'on'}})();
 const FS_ICO='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 $('#cams').innerHTML=CAMS.map(c=>`<div class="screen" id="scr-${c.id}"><canvas id="cv-${c.id}" width="960" height="540" aria-label="${c.name} görüntüsü"></canvas><video id="vid-${c.id}" muted playsinline webkit-playsinline autoplay disablepictureinpicture hidden aria-label="${c.name} canlı görüntü"></video>
   <div class="ld" id="ld-${c.id}" hidden>Bağlanıyor…</div>
   <div class="osd ust"><span class="ust-ad"><i class="rec"></i>${c.id==='on'?'ÖN · BAŞ':'ARKA · KIÇ'}</span><span class="ust-hiz" id="osdH-${c.id}" hidden></span><span id="osdT-${c.id}"></span></div><div class="osd bl" id="osdB-${c.id}">ÖRNEK · 3B model görüntüsü</div>
+  <div class="seg camsec" role="group" aria-label="Kamera seçimi">${CAMS.map(k=>`<button type="button" data-camsec="${k.id}" aria-pressed="false">${k.id==='on'?'Ön':'Arka'}</button>`).join('')}</div>
   <div class="osd br"><span class="chip demo" id="camChip-${c.id}">● Örnek</span><button type="button" class="kcb" data-kc="guclu" hidden>Güçlü</button><button type="button" class="kcb" data-kc="tanima" hidden>Tanıma</button><button type="button" class="kcb" data-kc="sirket" title="Imou sunucusu engelli ağlarda yayını kamera servisi üzerinden al">Şirket ağı</button><button type="button" class="kcb" data-kc="acik">Canvas</button><button type="button" class="fsb" data-fs="${c.id}" aria-label="${c.name}: tam ekran" title="Tam ekran (çift dokun)">${FS_ICO}</button></div>
   <div class="err" id="err-${c.id}" hidden><strong>Görüntü alınamadı</strong><span id="errT-${c.id}">Kamera çevrimdışı olabilir.</span><button class="btn ghost" type="button" data-retry="${c.id}" style="justify-self:center;margin-top:6px">Tekrar dene</button></div></div>`).join('');
 /* en-boy oranı: 16:9 (kamera sensörü), yayının kendi oranı ya da 4:3 */
 function camAR(id){if(CAMCFG.ar==='43')return 4/3;if(CAMCFG.ar==='src'){const s=CAMST[id];if(camLive()&&s.vw>0&&s.vh>0)return s.vw/s.vh}return 16/9}
 /* iki görüntüyü ekrana kaydırmasız sığdır: alt alta ve yan yana düzenden hangisi daha büyük görüntü veriyorsa o */
 function fitCams(){const box=$('#cams'),pn=box&&box.closest('.pane');if(!pn||!pn.clientWidth||document.body.classList.contains('camfs'))return;
-  const W=pn.clientWidth,H=pn.clientHeight,G=6,ars=CAMS.map(c=>camAR(c.id)),n=CAMS.length;
-  CAMS.forEach((c,i)=>{const el=$('#scr-'+c.id);el.style.setProperty('--ar',String(ars[i]));el.style.setProperty('--arn',String(ars[i]))});
+  const L=CAMS.filter(c=>c.id===camSec),W=pn.clientWidth,H=pn.clientHeight,G=6,ars=L.map(c=>camAR(c.id)),n=L.length;
+  CAMS.forEach(c=>{const el=$('#scr-'+c.id),a=String(camAR(c.id));el.style.setProperty('--ar',a);el.style.setProperty('--arn',a)});
   const sumInv=ars.reduce((t,a)=>t+1/a,0),stackW=Math.min(W,(H-G*(n-1))/sumInv),sideW=Math.min((W-G*(n-1))/n,H*Math.min(...ars));
   const side=sideW>stackW;box.classList.toggle('yan',side);box.style.setProperty('--cw',Math.max(80,Math.floor(side?sideW:stackW))+'px')}
 {const ro=new ResizeObserver(fitCams);ro.observe($('#pane1'));ro.observe($('#pane2'))}
+function camSecUygula(){CAMS.forEach(c=>{$('#scr-'+c.id).hidden=c.id!==camSec});document.querySelectorAll('[data-camsec]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.camsec===camSec));fitCams()}
+function camSecSec(id){if(id===camSec)return;if(camFsId)camFs(null);CAMS.forEach(c=>{if(CAMST[c.id].on)camStop(c.id);CAMST[c.id].fail=0;camUI(c.id,'load')});camSec=id;try{localStorage.setItem('tekne-kamera-sec',id)}catch(e){}camSecUygula()}
+document.querySelectorAll('[data-camsec]').forEach(b=>{b.onclick=e=>{e.stopPropagation();camSecSec(b.dataset.camsec)};b.ondblclick=e=>e.stopPropagation()});
+camSecUygula();
 /* tam ekran: panelin içinde büyür (iPhone dahil her yerde çalışır); tarayıcı izin verirse gerçek tam ekrana da geçer */
 let camFsId=null,camFsNative=false;
 function camFs(id){const d=document,de=d.documentElement;
@@ -2050,7 +2058,7 @@ async function camStart(id){const s=CAMST[id];if(s.on||s.busy||!camLive())return
   try{const r=await fetch(CAMAPI+'/live?cam='+id+sirketQ(),{headers:{Authorization:'Bearer '+camTok()},cache:'no-store'});const j=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(r.status===401?'Kamera şifresi yanlış. Ayarlar → Kameralar.':(j.error||'Sunucu hatası'));
     const url=CAMCFG.q==='hd'?(j.hd||j.sd):(j.sd||j.hd);if(!url)throw new Error('Yayın adresi gelmedi');
-    if(!isVis('kamera')){s.busy=false;camUI(id,'load');return}
+    if(!isVis('kamera')||id!==camSec){s.busy=false;camUI(id,'load');return}
     const v=$('#vid-'+id);s.url=url;s.on=true;
     if(kcAcik()&&!s.kcHata){v.hidden=true;s.kc=KameraCanvas.ac({url,kap:$('#scr-'+id),canli:true,sigdir:'fill',ciz:kcCiz(id),
       durum:(t,b)=>{if(!s.kc)return;
@@ -2066,7 +2074,7 @@ async function camStart(id){const s=CAMST[id];if(s.on||s.busy||!camLive())return
     v.play().catch(()=>{})}
   catch(e){camFail(id,e.message)}finally{s.busy=false}}
 function camFail(id,msg){const s=CAMST[id];camStop(id);s.fail++;camUI(id,'err',msg);
-  if(s.fail<3&&!/şifre/i.test(msg))setTimeout(()=>{if(isVis('kamera')&&!CAMST[id].on)camStart(id)},5000*s.fail)}
+  if(s.fail<3&&!/şifre/i.test(msg))setTimeout(()=>{if(id===camSec&&isVis('kamera')&&!CAMST[id].on)camStart(id)},5000*s.fail)}
 function applyCams(){$('#camPass').value=CAMCFG.pass;$('#camQ').value=CAMCFG.q;$('#camAr').value=CAMCFG.ar||'169';CAMS.forEach(c=>{camStop(c.id);CAMST[c.id].fail=0;CAMST[c.id].vw=CAMST[c.id].vh=0;camUI(c.id,'load')});fitCams()}
 $('#camSave').onclick=()=>{CAMCFG={pass:'',q:$('#camQ').value,ar:$('#camAr').value};try{localStorage.setItem(CAMKEY,JSON.stringify(CAMCFG))}catch(e){}applyCams();toast('Kameralar kaydedildi')};
 applyCams();
@@ -2078,8 +2086,8 @@ function drawDemoCam(id){const cv=$('#cv-'+id),g=cv.getContext('2d'),W=cv.width,
   g.fillStyle='rgba(255,255,255,.035)';for(let y=0;y<H;y+=3)g.fillRect(0,y,W,1)}
 setInterval(()=>{kcUst();
   const vis=isVis('kamera')&&!document.hidden;
-  CAMS.forEach(c=>{const s=CAMST[c.id];if(!camLive()){if(vis)drawDemoCam(c.id);return}
-    if(vis){if(!s.on&&!s.busy&&s.fail===0)camStart(c.id)}else{if(s.on)camStop(c.id);s.fail=0}});
+  CAMS.forEach(c=>{const s=CAMST[c.id],sec=c.id===camSec;if(!camLive()){if(vis&&sec)drawDemoCam(c.id);return}
+    if(vis&&sec){if(!s.on&&!s.busy&&s.fail===0)camStart(c.id)}else{if(s.on)camStop(c.id);s.fail=0}});
   if(camFsId&&!isVis('kamera'))camFs(null)},1000);
 function diag(){const d=$('#mapDiag');if(!d)return;const sz=map?map.getSize():null,st=$('#map');
   d.textContent=`v${VER.split(' ')[0]} · Leaflet ${LF?LF.version:'yok'} · ${sz?sz.x+'×'+sz.y:st.clientWidth+'×'+st.clientHeight+' (harita kurulmadı)'} · ${TS.prov} karo ${TS.ok}/${TS.err} hata`+(lastErr?' · '+lastErr:'')}
