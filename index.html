@@ -259,7 +259,7 @@ dl.spec dt{color:var(--muted)}dl.spec dd{margin:0}
 #windy{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:16px;z-index:1050;background:#0c1230}
 .map-wrap.windy-on .nav-ov,.map-wrap.windy-on .trip-ov,.map-wrap.windy-on .map-note{display:none}
 .map-wrap.windy-on .map-menu>*:not(#baseSel){display:none}
-.map-wrap.mt-on .map-menu>:is(#izBtn,#prjBtn,#geceBtn,#demoBtn,#demoYeni):not([hidden]){display:flex}.map-wrap.mt-on .map-menu>#demoHiz:not([hidden]){display:block}
+.map-wrap.mt-on .map-menu>:is(#aisBtn,#izBtn,#prjBtn,#geceBtn,#demoBtn,#demoYeni):not([hidden]){display:flex}.map-wrap.mt-on .map-menu>:is(#demoHiz,#aisNm):not([hidden]){display:block}
 #mtf{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:16px;z-index:1050;background:#0c1230}
 #mtSvg{position:absolute;inset:0;width:100%;height:100%;z-index:1075;pointer-events:none;overflow:hidden;border-radius:16px}#mtSvg[hidden]{display:none}
 #mtSvg text{font:600 10.5px var(--f-mono,monospace);fill:#ffbf5e;paint-order:stroke;stroke:#000;stroke-width:3px}
@@ -673,7 +673,7 @@ body.lay2 .rm-units.many{grid-template-columns:repeat(auto-fill,minmax(130px,1fr
         <button type="button" id="resetTrip">Seyri sıfırla</button>
         <select id="baseSel" aria-label="Harita türü"><option value="koyu">Harita: Koyu</option><option value="sokak">Harita: Sokak</option><option value="uydu">Harita: Uydu</option><option value="deniz">Harita: Deniz</option><option value="derinlik">Harita: Derinlik</option><option value="okyanus">Harita: Okyanus (MapTiler)</option><option value="windy">Rüzgâr: Windy ECMWF</option></select>
         <button type="button" id="seaBtn" aria-pressed="true">Deniz işaretleri</button>
-        <button type="button" id="aisBtn" aria-pressed="false" hidden>Yakın gemiler (AIS)</button>
+        <button type="button" id="aisBtn" aria-pressed="false">Yakın gemiler (AIS)</button>
         <select id="aisNm" aria-label="AIS yarıçapı" hidden><option value="2">AIS: 2 mil</option><option value="5" selected>AIS: 5 mil</option><option value="10">AIS: 10 mil</option></select>
         <select id="isoSel" aria-label="Derinlik eğrileri"><option value="">Eğriler: kapalı</option><option value="emodnet">Eğriler: EMODnet</option><option value="marmara">Eğriler: Marmara 2–1000 m</option><option value="osm">Eğriler: OpenSeaMap</option></select>
         </div>
@@ -2175,10 +2175,9 @@ $('#mtPick').onclick=e=>{MTV.pick=!MTV.pick;e.currentTarget.setAttribute('aria-p
 /* v1.9: MarineTraffic gemi haritası her zaman listede (eskiden yalnız ?ais=1 test modunda) */
 ['#baseSel','#baseSel2'].forEach(q=>{const o=document.createElement('option');o.value='mt';o.textContent=q==='#baseSel'?'Gemiler: MarineTraffic':'Gemiler (MarineTraffic)';$(q).appendChild(o)});
 $('#baseSel').onchange=e=>{MAPCFG.base=e.target.value;saveMapCfg();syncMapUI();applyBase()};
-/* AIS: yakın gemiler (test modu: ?ais=1 ile açılır, ?ais=0 kapatır) */
+/* AIS: yakın gemiler (aisstream.io, aksi-ais servisi üzerinden; yalnız açıkken sorgulanır) */
 const AIS={on:false,nm:5,url:localStorage.getItem('tp-ais-url')||'https://aksi-ais.aksongur.workers.dev',grp:null,ring:null,mk:new Map(),t:null,busy:false};
-(()=>{const q=new URLSearchParams(location.search).get('ais');if(q==='1')localStorage.setItem('tp-ais-test','1');if(q==='0')localStorage.removeItem('tp-ais-test');
-  if(localStorage.getItem('tp-ais-test')==='1'){$('#aisBtn').hidden=false}})();
+try{localStorage.removeItem('tp-ais-test')}catch(e){}/* AIS düğmesi artık her zaman menüde; veri yalnız açıkken çekilir */
 function aisStop(){clearInterval(AIS.t);AIS.t=null;if(AIS.grp)AIS.grp.clearLayers();AIS.mk.clear();if(AIS.ring&&map)map.removeLayer(AIS.ring);AIS.ring=null}
 async function aisTick(){if(!AIS.on||!map||AIS.busy||document.hidden)return;AIS.busy=true;const nmReq=AIS.nm;
   try{let v;const now=Date.now();
@@ -2397,7 +2396,7 @@ function demoAc(ac){
     if(RT.wps.length<2){toast('Demo açık: Rota planla ile noktaları koy, sonra Seyre başla');closeMapMenu();if($('#rtBtn').getAttribute('aria-pressed')!=='true')$('#rtBtn').click()}
     else if(!RT.nav)toast('Demo açık: rota panelinden Seyre başla')}
   else{DEMO.on=false;clearInterval(DEMO.iv);DEMO.gemi=[];$('#demoHiz').hidden=true;$('#demoYeni').hidden=true;
-    if(DEMO.aisBiz&&AIS.on)$('#aisBtn').click();DEMO.aisBiz=false;if(localStorage.getItem('tp-ais-test')!=='1')$('#aisBtn').hidden=true;
+    if(DEMO.aisBiz&&AIS.on)$('#aisBtn').click();DEMO.aisBiz=false;
     NAV.sog=0;drawNav();prjCiz();toast('Demo bitti')}
   $('#demoBtn').setAttribute('aria-pressed',DEMO.on)}
 $('#demoBtn').onclick=()=>demoAc(!DEMO.on);
