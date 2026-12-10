@@ -315,7 +315,7 @@ dl.spec dt{color:var(--muted)}dl.spec dd{margin:0}
 .screen .osd.ust{top:0;left:0;right:0;justify-content:space-between;gap:4px;padding:0 6px;white-space:nowrap;font-size:11px}
 .ust-ad{display:flex;align-items:center;gap:5px}.ust-hiz{background:rgba(5,8,24,.65);padding:2px 8px 3px;border-radius:0 0 8px 8px;font-weight:600;font-size:12px}.ust-hiz[hidden]{display:none}
 .ust>span:last-child{padding-top:1px}
-.osd.br{bottom:6px;right:6px;pointer-events:auto}
+.osd.br{bottom:6px;right:6px;pointer-events:auto;left:6px;flex-wrap:wrap-reverse;justify-content:flex-end;row-gap:6px}
 .osd .chip{background:rgba(15,20,48,.72);text-shadow:none;font-family:var(--f-body)}
 .kcb{height:34px;padding:0 10px;margin-right:6px;border-radius:9px;background:rgba(15,20,48,.72);color:#fff;font:600 12px var(--f-body,system-ui)}.kcb[aria-pressed=true]{background:#3a4cc0}.kcb[hidden]{display:none}body.big .kcb{height:44px}
 .fsb{width:34px;height:34px;border-radius:9px;background:rgba(15,20,48,.72);color:#fff;display:grid;place-items:center}
@@ -1983,7 +1983,7 @@ const FS_ICO='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke
 $('#cams').innerHTML=CAMS.map(c=>`<div class="screen" id="scr-${c.id}"><canvas id="cv-${c.id}" width="960" height="540" aria-label="${c.name} görüntüsü"></canvas><video id="vid-${c.id}" muted playsinline webkit-playsinline autoplay disablepictureinpicture hidden aria-label="${c.name} canlı görüntü"></video>
   <div class="ld" id="ld-${c.id}" hidden>Bağlanıyor…</div>
   <div class="osd ust"><span class="ust-ad"><i class="rec"></i>${c.id==='on'?'ÖN · BAŞ':'ARKA · KIÇ'}</span><span class="ust-hiz" id="osdH-${c.id}" hidden></span><span id="osdT-${c.id}"></span></div><div class="osd bl" id="osdB-${c.id}">ÖRNEK · 3B model görüntüsü</div>
-  <div class="osd br"><span class="chip demo" id="camChip-${c.id}">● Örnek</span><button type="button" class="kcb" data-kc="guclu" hidden>Güçlü</button><button type="button" class="kcb" data-kc="tanima" hidden>Tanıma</button><button type="button" class="kcb" data-kc="acik">Canvas</button><button type="button" class="fsb" data-fs="${c.id}" aria-label="${c.name}: tam ekran" title="Tam ekran (çift dokun)">${FS_ICO}</button></div>
+  <div class="osd br"><span class="chip demo" id="camChip-${c.id}">● Örnek</span><button type="button" class="kcb" data-kc="guclu" hidden>Güçlü</button><button type="button" class="kcb" data-kc="tanima" hidden>Tanıma</button><button type="button" class="kcb" data-kc="sirket" title="Imou sunucusu engelli ağlarda yayını kamera servisi üzerinden al">Şirket ağı</button><button type="button" class="kcb" data-kc="acik">Canvas</button><button type="button" class="fsb" data-fs="${c.id}" aria-label="${c.name}: tam ekran" title="Tam ekran (çift dokun)">${FS_ICO}</button></div>
   <div class="err" id="err-${c.id}" hidden><strong>Görüntü alınamadı</strong><span id="errT-${c.id}">Kamera çevrimdışı olabilir.</span><button class="btn ghost" type="button" data-retry="${c.id}" style="justify-self:center;margin-top:6px">Tekrar dene</button></div></div>`).join('');
 /* en-boy oranı: 16:9 (kamera sensörü), yayının kendi oranı ya da 4:3 */
 function camAR(id){if(CAMCFG.ar==='43')return 4/3;if(CAMCFG.ar==='src'){const s=CAMST[id];if(camLive()&&s.vw>0&&s.vh>0)return s.vw/s.vh}return 16/9}
@@ -2015,12 +2015,15 @@ CAMS.forEach(c=>{const el=$('#scr-'+c.id);let lt=0,lx=0,ly=0;
   el.addEventListener('dblclick',e=>{if(e.target.closest('button'))return;e.preventDefault();fire()})});
 /* ---------- Canvas (mediabunny): görüntü canvas'a çizilir; üstüne yön, hız, saat; gece görüşü ---------- */
 const kcAcik=()=>!!(window.KameraCanvas&&KameraCanvas.ayar('acik',false)&&KameraCanvas.destek());
+/* Şirket ağı: Imou sunucusu engelliyse yayın kamera servisi üzerinden gelir (Cloudflare günlük hakkından yer; cihaza özel, ev paneli ve canlı yayınla ortak) */
+const sirketQ=()=>window.KameraCanvas&&KameraCanvas.ayar('sirket',false)?'&vekil=1':'';
 function kcDugme(){const k=window.KameraCanvas,ac=!!(k&&k.ayar('acik',false)),d=!!(k&&k.destek());
   document.querySelectorAll('[data-kc=acik]').forEach(b=>{b.setAttribute('aria-pressed',ac&&d);b.disabled=!d;b.title=d?'Görüntüyü canvas ile çiz':'Bu tarayıcı Canvas desteklemiyor'});
   document.querySelectorAll('[data-kc=guclu]').forEach(b=>{b.hidden=!(ac&&d&&k.ayar('tanima',false));b.setAttribute('aria-pressed',!!(k&&k.ayar('guclu',false)))});
+  document.querySelectorAll('[data-kc=sirket]').forEach(b=>b.setAttribute('aria-pressed',!!(k&&k.ayar('sirket',false))));
   document.querySelectorAll('[data-kc=tanima]').forEach(b=>{b.hidden=!(ac&&d);b.setAttribute('aria-pressed',!!(k&&k.ayar('tanima',false)))});kcUst()}
 function kcTik(k){const on=!KameraCanvas.ayar(k,false);KameraCanvas.ayarla(k,on);kcDugme();
-  if(k==='acik')CAMS.forEach(c=>{const s=CAMST[c.id];camStop(c.id);s.kcHata=false;s.fail=0;camUI(c.id,'load')});
+  if(k==='acik'||k==='sirket')CAMS.forEach(c=>{const s=CAMST[c.id];camStop(c.id);s.kcHata=false;s.fail=0;camUI(c.id,'load')});
   else if(k==='guclu'){for(const i in kcIz)delete kcIz[i];if(on)toast('Güçlü model ilk seferde yaklaşık 50 MB indirir')}
   else if(on&&window.AksiTanima){toast('Tanıma yükleniyor…');AksiTanima.yukle().catch(()=>toast('Tanıma modeli yüklenemedi'))}}
 /* üst satır: kamera adı · yön ve hız · saat (Canvas açıkken) */
@@ -2044,7 +2047,7 @@ function camStop(id){const s=CAMST[id],v=$('#vid-'+id);s.on=false;if(s.kc){s.kc.
 let hlsP=null;const HLS_URL='https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
 function loadHls(){if(window.Hls)return Promise.resolve();if(!hlsP)hlsP=new Promise(ok=>{const e=document.createElement('script');e.src=HLS_URL;e.onload=ok;e.onerror=()=>{hlsP=null;ok()};document.head.appendChild(e)});return hlsP}
 async function camStart(id){const s=CAMST[id];if(s.on||s.busy||!camLive())return;s.busy=true;camUI(id,'load');
-  try{const r=await fetch(CAMAPI+'/live?cam='+id,{headers:{Authorization:'Bearer '+camTok()},cache:'no-store'});const j=await r.json().catch(()=>({}));
+  try{const r=await fetch(CAMAPI+'/live?cam='+id+sirketQ(),{headers:{Authorization:'Bearer '+camTok()},cache:'no-store'});const j=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(r.status===401?'Kamera şifresi yanlış. Ayarlar → Kameralar.':(j.error||'Sunucu hatası'));
     const url=CAMCFG.q==='hd'?(j.hd||j.sd):(j.sd||j.hd);if(!url)throw new Error('Yayın adresi gelmedi');
     if(!isVis('kamera')){s.busy=false;camUI(id,'load');return}
