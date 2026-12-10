@@ -665,7 +665,7 @@ body.lay2 .rm-units.many{grid-template-columns:repeat(auto-fill,minmax(130px,1fr
         <button type="button" id="geceBtn" aria-pressed="false">Gece modu (kırmızı)</button>
         <button type="button" id="demoBtn" aria-pressed="false">Demo seyir</button>
         <select id="demoHiz" aria-label="Demo hızı" hidden><option value="1">Demo hızı: gerçek</option><option value="3">Demo hızı: ×3</option><option value="10">Demo hızı: ×10</option></select>
-        <button type="button" id="demoYeni" hidden>Demo gemilerini yeniden koy</button>
+        <button type="button" id="demoYeni" hidden>Sahte gemi ekle (uyarı denemesi)</button>
         <button type="button" id="resetTrip">Seyri sıfırla</button>
         <select id="baseSel" aria-label="Harita türü"><option value="koyu">Harita: Koyu</option><option value="sokak">Harita: Sokak</option><option value="uydu">Harita: Uydu</option><option value="deniz">Harita: Deniz</option><option value="derinlik">Harita: Derinlik</option><option value="okyanus">Harita: Okyanus (MapTiler)</option><option value="windy">Rüzgâr: Windy ECMWF</option></select>
         <button type="button" id="seaBtn" aria-pressed="true">Deniz işaretleri</button>
@@ -2164,8 +2164,11 @@ const AIS={on:false,nm:5,url:localStorage.getItem('tp-ais-url')||'https://aksi-a
   if(localStorage.getItem('tp-ais-test')==='1'){$('#aisBtn').hidden=false}})();
 function aisStop(){clearInterval(AIS.t);AIS.t=null;if(AIS.grp)AIS.grp.clearLayers();AIS.mk.clear();if(AIS.ring&&map)map.removeLayer(AIS.ring);AIS.ring=null}
 async function aisTick(){if(!AIS.on||!map||AIS.busy||document.hidden)return;AIS.busy=true;const nmReq=AIS.nm;
-  try{let v;if(DEMO.on)v=demoAis();else{const r=await fetch(AIS.url.replace(/\/+$/,'')+'/ships',{method:'POST',body:JSON.stringify({lat:NAV.lat,lon:NAV.lon,nm:nmReq}),signal:AbortSignal.timeout(8000)});
-    if(!r.ok)throw new Error('HTTP '+r.status);v=await r.json()}if(!AIS.on)return;
+  try{let v;const now=Date.now();
+    if(!DEMO.on||!AIS.real||now-AIS.realT>=10000||AIS.realNm!==nmReq){const r=await fetch(AIS.url.replace(/\/+$/,'')+'/ships',{method:'POST',body:JSON.stringify({lat:NAV.lat,lon:NAV.lon,nm:nmReq}),signal:AbortSignal.timeout(8000)});
+      if(!r.ok)throw new Error('HTTP '+r.status);v=await r.json();AIS.real=v;AIS.realT=Date.now();AIS.realNm=nmReq}
+    else{const ek=(now-AIS.realT)/1000;v=Object.assign({},AIS.real,{merkez:{lat:NAV.lat,lon:NAV.lon},gemiler:AIS.real.gemiler.map(g=>Object.assign({},g,{yas:(+g.yas||0)+ek}))})}
+    if(DEMO.on&&DEMO.gemi.length)v=Object.assign({},v,{gemiler:(v.gemiler||[]).concat(demoAis().gemiler)});if(!AIS.on)return;
     if(!AIS.grp)AIS.grp=LF.layerGroup().addTo(map);
     const c=[v.merkez.lat,v.merkez.lon];if(!AIS.ring)AIS.ring=LF.circle(c,{radius:v.nm*1852,fill:false,color:'#7fb2ff',weight:1,opacity:.6,dashArray:'6 6',interactive:false}).addTo(map);else AIS.ring.setLatLng(c).setRadius(v.nm*1852);
     const seen=new Set();
@@ -2357,18 +2360,18 @@ function demoGemiKur(){const g=[],ek=(id,ad,T,hiz,aci,yan)=>{const M=demoYol(T),
   ek(900000001,'DEMO · KARŞI GELEN',240,10,180,40);
   ek(900000002,'DEMO · SAĞDAN KESEN',480,12,-90,0);
   ek(900000003,'DEMO · DEMİRLİ',720,0,0,30);
-  DEMO.gemi=g;toast('Demo: 3 gemi rotana yerleşti (≈4, 8 ve 12 dk ileride)')}
+  DEMO.gemi=g;toast('3 sahte gemi rotana yerleşti (≈4, 8 ve 12 dk ileride)')}
 function demoAis(){const out=[];for(const s of DEMO.gemi){const dt=DEMO.sim-s.t0,r=s.rota*Math.PI/180,v=s.hiz/KN,ll=toLL([s.x+Math.sin(r)*v*dt,s.y+Math.cos(r)*v*dt]);
     out.push({mmsi:s.mmsi,ad:s.ad,lat:ll[0],lon:ll[1],hiz:s.hiz,rota:s.hiz?s.rota:null,pruva:s.rota,uzaklik:+(hav([NAV.lat,NAV.lon],ll)/NM).toFixed(2),yas:0})}
   return{merkez:{lat:NAV.lat,lon:NAV.lon},nm:AIS.nm,bagli:true,gemiler:out}}
 function demoAdim(){if(!DEMO.on)return;if(NAV.src==='gps'){demoAc(false);return}DEMO.sim+=DEMO.x;
   if(RT.nav&&!DEMO.nav){/* seyir yeni başladı: tekneyi ilk noktaya koy, gemileri yerleştir */
     if(RT.wps[0]&&hav([NAV.lat,NAV.lon],RT.wps[0].p)>300){NAV.last=null;demoPos=RT.wps[0].p;onFix(RT.wps[0].p[0],RT.wps[0].p[1],0,RT.wps[1]?brg(RT.wps[0].p,RT.wps[1].p):0);RT.next=1}
-    NAV.cog=RT.wps[RT.next]?brg([NAV.lat,NAV.lon],RT.wps[RT.next].p):NAV.cog;demoGemiKur()}
+    NAV.cog=RT.wps[RT.next]?brg([NAV.lat,NAV.lon],RT.wps[RT.next].p):NAV.cog;aisTick()}
   DEMO.nav=RT.nav;
   if(RT.nav&&RT.next<RT.wps.length){let p=demoPos&&hav(demoPos,[NAV.lat,NAV.lon])<50?demoPos:[NAV.lat,NAV.lon];const nx=RT.wps[RT.next].p,d=hav(p,nx),step=RT.speed/KN*DEMO.x,c=brg(p,nx);
     p=d<=step?nx:[p[0]+(nx[0]-p[0])*step/d,p[1]+(nx[1]-p[1])*step/d];demoPos=p;onFix(p[0],p[1],RT.speed,c)}
-  if(AIS.on&&DEMO.gemi.length)aisTick()}
+  if(AIS.on&&(DEMO.gemi.length||Date.now()-(AIS.realT||0)>=10000))aisTick()}
 function demoAc(ac){
   if(ac){if(NAV.src==='gps'){toast("Demo için önce GPS'i kapat (Menü → Telefon GPS'i)");return}
     DEMO.on=true;DEMO.nav=false;DEMO.sim=0;DEMO.gemi=[];
@@ -2383,6 +2386,7 @@ function demoAc(ac){
 $('#demoBtn').onclick=()=>demoAc(!DEMO.on);
 $('#demoHiz').onchange=e=>{DEMO.x=+e.target.value};
 $('#demoYeni').onclick=()=>{if(!RT.nav){toast('Önce Seyre başla');return}demoGemiKur();aisTick()};
+$('#aisBtn').addEventListener('click',()=>{if(!AIS.on)AIS.real=null});
 
 function ekFix(lat,lon){try{prjCiz()}catch(e){}try{if(AIS.on)carpTara()}catch(e){}try{izFix(lat,lon)}catch(e){}}
 
