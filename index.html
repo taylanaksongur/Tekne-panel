@@ -663,6 +663,9 @@ body.lay2 .rm-units.many{grid-template-columns:repeat(auto-fill,minmax(130px,1fr
         <button type="button" id="izBtn">Geçmiş seyirler</button>
         <button type="button" id="koyBtn" aria-pressed="false">Korunaklı yerler (rüzgâra göre)</button>
         <button type="button" id="geceBtn" aria-pressed="false">Gece modu (kırmızı)</button>
+        <button type="button" id="demoBtn" aria-pressed="false">Demo seyir</button>
+        <select id="demoHiz" aria-label="Demo hızı" hidden><option value="1">Demo hızı: gerçek</option><option value="3">Demo hızı: ×3</option><option value="10">Demo hızı: ×10</option></select>
+        <button type="button" id="demoYeni" hidden>Demo gemilerini yeniden koy</button>
         <button type="button" id="resetTrip">Seyri sıfırla</button>
         <select id="baseSel" aria-label="Harita türü"><option value="koyu">Harita: Koyu</option><option value="sokak">Harita: Sokak</option><option value="uydu">Harita: Uydu</option><option value="deniz">Harita: Deniz</option><option value="derinlik">Harita: Derinlik</option><option value="okyanus">Harita: Okyanus (MapTiler)</option><option value="windy">Rüzgâr: Windy ECMWF</option></select>
         <button type="button" id="seaBtn" aria-pressed="true">Deniz işaretleri</button>
@@ -2161,8 +2164,8 @@ const AIS={on:false,nm:5,url:localStorage.getItem('tp-ais-url')||'https://aksi-a
   if(localStorage.getItem('tp-ais-test')==='1'){$('#aisBtn').hidden=false}})();
 function aisStop(){clearInterval(AIS.t);AIS.t=null;if(AIS.grp)AIS.grp.clearLayers();AIS.mk.clear();if(AIS.ring&&map)map.removeLayer(AIS.ring);AIS.ring=null}
 async function aisTick(){if(!AIS.on||!map||AIS.busy||document.hidden)return;AIS.busy=true;const nmReq=AIS.nm;
-  try{const r=await fetch(AIS.url.replace(/\/+$/,'')+'/ships',{method:'POST',body:JSON.stringify({lat:NAV.lat,lon:NAV.lon,nm:nmReq}),signal:AbortSignal.timeout(8000)});
-    if(!r.ok)throw new Error('HTTP '+r.status);const v=await r.json();if(!AIS.on)return;
+  try{let v;if(DEMO.on)v=demoAis();else{const r=await fetch(AIS.url.replace(/\/+$/,'')+'/ships',{method:'POST',body:JSON.stringify({lat:NAV.lat,lon:NAV.lon,nm:nmReq}),signal:AbortSignal.timeout(8000)});
+    if(!r.ok)throw new Error('HTTP '+r.status);v=await r.json()}if(!AIS.on)return;
     if(!AIS.grp)AIS.grp=LF.layerGroup().addTo(map);
     const c=[v.merkez.lat,v.merkez.lon];if(!AIS.ring)AIS.ring=LF.circle(c,{radius:v.nm*1852,fill:false,color:'#7fb2ff',weight:1,opacity:.6,dashArray:'6 6',interactive:false}).addTo(map);else AIS.ring.setLatLng(c).setRadius(v.nm*1852);
     const seen=new Set();
@@ -2342,6 +2345,44 @@ $('#koyBtn').onclick=async()=>{closeMapMenu();if(KOY.on){KOY.on=false;if(KOY.lay
 /* 5) gece modu: tüm ekran kırmızı tonlarda (göz gece görüşünü kaybetmez) */
 function geceUygula(){let o=document.getElementById('geceOv');if(EK.gece&&!o){o=document.createElement('div');o.id='geceOv';document.body.appendChild(o)}else if(!EK.gece&&o)o.remove();$('#geceBtn').setAttribute('aria-pressed',EK.gece)}
 $('#geceBtn').onclick=()=>{EK.gece=!EK.gece;localStorage.setItem('tp-gece',EK.gece?'1':'0');geceUygula()};geceUygula();
+
+/* 6) demo seyir: planlanan rotayı sahte tekne izler; çatışma uyarısını denemek için sahte gemiler çıkar */
+const DEMO={on:false,iv:null,x:1,sim:0,nav:false,gemi:[],aisBiz:false};
+function demoYol(t){/* şu andan t sn sonra rota üzerindeki konum ve rota açısı */
+  let p=[NAV.lat,NAV.lon],kalan=t*RT.speed/KN,c=NAV.cog;
+  for(let i=RT.next;i<RT.wps.length;i++){const nx=RT.wps[i].p,d=hav(p,nx);c=brg(p,nx);if(d>=kalan){const k=d?kalan/d:0;return{p:[p[0]+(nx[0]-p[0])*k,p[1]+(nx[1]-p[1])*k],c}}kalan-=d;p=nx}
+  const P=toXY(p),r=c*Math.PI/180;return{p:toLL([P[0]+Math.sin(r)*kalan,P[1]+Math.cos(r)*kalan]),c}}
+function demoGemiKur(){const g=[],ek=(id,ad,T,hiz,aci,yan)=>{const M=demoYol(T),rot=((M.c+aci)%360+360)%360,v=hiz/KN,r=rot*Math.PI/180,P=toXY(M.p),n=(M.c+90)*Math.PI/180;
+    const B=[P[0]+Math.sin(n)*yan-Math.sin(r)*v*T,P[1]+Math.cos(n)*yan-Math.cos(r)*v*T];g.push({mmsi:id,ad,x:B[0],y:B[1],hiz,rota:rot,t0:DEMO.sim})};
+  ek(900000001,'DEMO · KARŞI GELEN',240,10,180,40);
+  ek(900000002,'DEMO · SAĞDAN KESEN',480,12,-90,0);
+  ek(900000003,'DEMO · DEMİRLİ',720,0,0,30);
+  DEMO.gemi=g;toast('Demo: 3 gemi rotana yerleşti (≈4, 8 ve 12 dk ileride)')}
+function demoAis(){const out=[];for(const s of DEMO.gemi){const dt=DEMO.sim-s.t0,r=s.rota*Math.PI/180,v=s.hiz/KN,ll=toLL([s.x+Math.sin(r)*v*dt,s.y+Math.cos(r)*v*dt]);
+    out.push({mmsi:s.mmsi,ad:s.ad,lat:ll[0],lon:ll[1],hiz:s.hiz,rota:s.hiz?s.rota:null,pruva:s.rota,uzaklik:+(hav([NAV.lat,NAV.lon],ll)/NM).toFixed(2),yas:0})}
+  return{merkez:{lat:NAV.lat,lon:NAV.lon},nm:AIS.nm,bagli:true,gemiler:out}}
+function demoAdim(){if(!DEMO.on)return;if(NAV.src==='gps'){demoAc(false);return}DEMO.sim+=DEMO.x;
+  if(RT.nav&&!DEMO.nav){/* seyir yeni başladı: tekneyi ilk noktaya koy, gemileri yerleştir */
+    if(RT.wps[0]&&hav([NAV.lat,NAV.lon],RT.wps[0].p)>300){NAV.last=null;demoPos=RT.wps[0].p;onFix(RT.wps[0].p[0],RT.wps[0].p[1],0,RT.wps[1]?brg(RT.wps[0].p,RT.wps[1].p):0);RT.next=1}
+    NAV.cog=RT.wps[RT.next]?brg([NAV.lat,NAV.lon],RT.wps[RT.next].p):NAV.cog;demoGemiKur()}
+  DEMO.nav=RT.nav;
+  if(RT.nav&&RT.next<RT.wps.length){let p=demoPos&&hav(demoPos,[NAV.lat,NAV.lon])<50?demoPos:[NAV.lat,NAV.lon];const nx=RT.wps[RT.next].p,d=hav(p,nx),step=RT.speed/KN*DEMO.x,c=brg(p,nx);
+    p=d<=step?nx:[p[0]+(nx[0]-p[0])*step/d,p[1]+(nx[1]-p[1])*step/d];demoPos=p;onFix(p[0],p[1],RT.speed,c)}
+  if(AIS.on&&DEMO.gemi.length)aisTick()}
+function demoAc(ac){
+  if(ac){if(NAV.src==='gps'){toast("Demo için önce GPS'i kapat (Menü → Telefon GPS'i)");return}
+    DEMO.on=true;DEMO.nav=false;DEMO.sim=0;DEMO.gemi=[];
+    if(!AIS.on){DEMO.aisBiz=true;$('#aisBtn').hidden=false;$('#aisBtn').click()}
+    DEMO.iv=setInterval(demoAdim,1000);$('#demoHiz').hidden=false;$('#demoYeni').hidden=false;
+    if(RT.wps.length<2){toast('Demo açık: Rota planla ile noktaları koy, sonra Seyre başla');closeMapMenu();if($('#rtBtn').getAttribute('aria-pressed')!=='true')$('#rtBtn').click()}
+    else if(!RT.nav)toast('Demo açık: rota panelinden Seyre başla')}
+  else{DEMO.on=false;clearInterval(DEMO.iv);DEMO.gemi=[];$('#demoHiz').hidden=true;$('#demoYeni').hidden=true;
+    if(DEMO.aisBiz&&AIS.on)$('#aisBtn').click();DEMO.aisBiz=false;if(localStorage.getItem('tp-ais-test')!=='1')$('#aisBtn').hidden=true;
+    NAV.sog=0;drawNav();prjCiz();toast('Demo bitti')}
+  $('#demoBtn').setAttribute('aria-pressed',DEMO.on)}
+$('#demoBtn').onclick=()=>demoAc(!DEMO.on);
+$('#demoHiz').onchange=e=>{DEMO.x=+e.target.value};
+$('#demoYeni').onclick=()=>{if(!RT.nav){toast('Önce Seyre başla');return}demoGemiKur();aisTick()};
 
 function ekFix(lat,lon){try{prjCiz()}catch(e){}try{if(AIS.on)carpTara()}catch(e){}try{izFix(lat,lon)}catch(e){}}
 
