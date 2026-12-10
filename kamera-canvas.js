@@ -40,7 +40,7 @@ function ac(o){
   const AC=window.AudioContext||window.webkitAudioContext;
   const SES=o.ses&&o.canli&&AC?{ctx:null,kazanc:null,acik:!!o.sesAcik,kaynak:new Set(),sink:null}:null;
   if(SES){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}   /* iPhone sessiz anahtarında da çalsın */
-    try{SES.ctx=new AC();SES.kazanc=SES.ctx.createGain();SES.kazanc.connect(SES.ctx.destination);SES.ctx.onstatechange=()=>{if(S.ses)durum('ses',{var:true})};if(SES.acik)SES.ctx.resume().catch(()=>{})}catch(e){SES.ctx=null}}
+    try{SES.ctx=new AC();SES.kazanc=SES.ctx.createGain();SES.kazanc.gain.value=o.sesSeviye??1;SES.kazanc.connect(SES.ctx.destination);SES.ctx.onstatechange=()=>{if(S.ses)durum('ses',{var:true})};if(SES.acik)SES.ctx.resume().catch(()=>{})}catch(e){SES.ctx=null}}
   function sesSustur(){if(!SES)return;SES.kaynak.forEach(s=>{try{s.stop()}catch(e){}});SES.kaynak.clear()}
   async function sesAkit(bas,benim){
     for await(const b of SES.sink.buffers(bas)){
@@ -162,6 +162,7 @@ function ac(o){
     sustur(ms){sus=performance.now()+(ms||2000);onceki=null},   /* kamera dönerken (PTZ) yanlış hareket sayılmasın */
     /* ses aç/kapat: düğme dokunuşu içinden çağrılmalı (tarayıcı sesi ancak dokunuşla başlatır). Ses izi varsa true döner. */
     sesCalisiyor:()=>!!(SES&&SES.ctx&&SES.acik&&SES.ctx.state==='running'),
+    sesSeviye(v){if(SES&&SES.kazanc)SES.kazanc.gain.value=Math.max(0,Math.min(1,+v||0))},
     ses(b){if(!SES||!SES.ctx)return false;SES.acik=!!b;if(b)SES.ctx.resume().catch(()=>{});else sesSustur();return S.ses!==false},
     dur(){if(bitti)return;bitti=true;tur++;clearTimeout(bekci);clearInterval(tik);clearTimeout(kutuT);sesSustur();try{SES&&SES.ctx&&SES.ctx.close()}catch(e){}try{input&&input.dispose()}catch(e){}
       cv.remove();if(bar)bar.remove();if(kutuEl)kutuEl.remove();son=null}}
