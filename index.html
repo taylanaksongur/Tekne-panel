@@ -259,7 +259,10 @@ dl.spec dt{color:var(--muted)}dl.spec dd{margin:0}
 #windy{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:16px;z-index:1050;background:#0c1230}
 .map-wrap.windy-on .nav-ov,.map-wrap.windy-on .trip-ov,.map-wrap.windy-on .map-note{display:none}
 .map-wrap.windy-on .map-menu>*:not(#baseSel){display:none}
+.map-wrap.mt-on .map-menu>:is(#izBtn,#prjBtn,#geceBtn,#demoBtn,#demoYeni):not([hidden]){display:flex}.map-wrap.mt-on .map-menu>#demoHiz:not([hidden]){display:block}
 #mtf{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:16px;z-index:1050;background:#0c1230}
+#mtSvg{position:absolute;inset:0;width:100%;height:100%;z-index:1075;pointer-events:none;overflow:hidden;border-radius:16px}#mtSvg[hidden]{display:none}
+#mtSvg text{font:600 10.5px var(--f-mono,monospace);fill:#ffbf5e;paint-order:stroke;stroke:#000;stroke-width:3px}
 #mtBoat[hidden]{display:none}#mtBoat{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;z-index:1080;pointer-events:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.7))}
 #mtDrag{position:absolute;inset:0;z-index:1070;touch-action:none;cursor:grab}#mtDrag[hidden],.mt-btns[hidden]{display:none}
 .mt-btns{position:absolute;left:10px;top:10px;z-index:1100;display:flex;gap:8px;flex-wrap:wrap;max-width:calc(100% - 80px)}
@@ -614,6 +617,7 @@ body.lay2 .rm-units.many{grid-template-columns:repeat(auto-fill,minmax(130px,1fr
       <div id="map" aria-label="Tekne konumu haritası"></div>
       <iframe id="windy" title="Windy rüzgâr tahmini (ECMWF)" hidden loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
       <iframe id="mtf" title="MarineTraffic gemi haritası" hidden referrerpolicy="no-referrer-when-downgrade"></iframe>
+      <svg id="mtSvg" hidden aria-hidden="true"></svg>
       <div id="mtBoat" hidden aria-hidden="true"><svg viewBox="0 0 34 34" width="34" height="34"><path d="M17 3 L26 28 L17 23 L8 28 Z" fill="#ffbf5e" stroke="#2a1a05" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
       <div id="mtDrag" hidden></div>
       <div class="mt-btns" id="mtBtns" hidden><button type="button" id="mtMe">Konumum</button><button type="button" id="mtOut" aria-label="Uzaklaştır">−</button><button type="button" id="mtIn" aria-label="Yakınlaştır">+</button><button type="button" id="mtNew" title="Çerçevede açılmazsa MarineTraffic'i yeni sekmede aç">Yeni sekmede</button><button type="button" id="mtPick" aria-pressed="false">Gemi seç</button></div>
@@ -1927,7 +1931,7 @@ function drawRoute(){if(!rtLayer)return;rtLayer.clearLayers();rtMarkers=[];
     const m=LF.marker(w.p,{draggable:RT.planning,keyboard:false,icon:LF.divIcon({className:'wp-ic',iconSize:[0,0],html:`<div class="${cls}${st}">${w.auto?'':n}</div>`})}).addTo(rtLayer);
     m.on('dragstart',()=>RT.hist.push(JSON.stringify(RT.wps)));
     m.on('dragend',e=>{const ll=e.target.getLatLng();w.p=[+ll.lat.toFixed(6),+ll.lng.toFixed(6)];w.auto=false;routeChanged();if(RT.auto)fixRoute(true)});rtMarkers.push(m)})}
-function routeChanged(quiet){computeLegs();drawRoute();renderRoutePanel();saveRT();navTick()}
+function routeChanged(quiet){computeLegs();drawRoute();renderRoutePanel();saveRT();navTick();if(MAPCFG.base==='mt')mtBoat()}
 /* panel */
 function renderRoutePanel(){const el=$('#rtOv'),wrap=$('.map-wrap');const open=RT.planning||RT.nav||RT.wps.length>0;el.hidden=!open;wrap.classList.toggle('rt-open',open);wrap.classList.toggle('planning',RT.planning);
   $('#rtBtn').setAttribute('aria-pressed',RT.planning);$('#rtBtn').textContent=RT.planning?'Planlamayı bitir':'Rota planla';
@@ -2139,10 +2143,23 @@ const mtLL=(x,y,z)=>{const w=256*2**z,n=Math.PI-2*Math.PI*y/w;return[180/Math.PI
 function mtUrl(){return `https://www.marinetraffic.com/en/ais/embed/zoom:${MTV.z}/centery:${MTV.lat.toFixed(5)}/centerx:${MTV.lon.toFixed(5)}/maptype:0/shownames:false/mmsi:0/shipid:0/fleet:/fleet_id:/vtypes:/showmenu:false/remember:false`}
 function mtBoat(dx=0,dy=0){const b=$('#mtBoat');if(MTV.lat==null||MTV.pick){b.hidden=true;return}
   const c=mtPx(MTV.lat,MTV.lon,MTV.z),p=mtPx(NAV.lat,NAV.lon,MTV.z);b.hidden=false;
-  b.style.transform=`translate(${p[0]-c[0]+dx}px,${p[1]-c[1]+dy}px) rotate(${NAV.cog||0}deg)`}
+  b.style.transform=`translate(${p[0]-c[0]+dx}px,${p[1]-c[1]+dy}px) rotate(${NAV.cog||0}deg)`;mtCiz(dx,dy)}
+/* MarineTraffic görünümünün üstüne bizim çizimler: rota, rota çizgisi (5/10/15 dk), bu seyrin izi, seçili geçmiş seyir */
+function mtCiz(dx=0,dy=0){const sv=$('#mtSvg');if(MAPCFG.base!=='mt'||MTV.lat==null||MTV.pick){sv.toggleAttribute('hidden',true);return}sv.toggleAttribute('hidden',false);
+  const bb=sv.getBoundingClientRect(),W=bb.width,H=bb.height,c=mtPx(MTV.lat,MTV.lon,MTV.z),xy=ll=>{const p=mtPx(ll[0],ll[1],MTV.z);return[(p[0]-c[0]+W/2+dx).toFixed(1),(p[1]-c[1]+H/2+dy).toFixed(1)]};
+  const yol=pts=>pts.length<2?'':'M'+pts.map(q=>xy(q).join(' ')).join('L');let h='';
+  if(IZ.sec)h+=`<path d="${yol(IZ.sec.p)}" fill="none" stroke="#c792ff" stroke-width="3.5" stroke-linejoin="round"/>`;
+  if(trail){const t=trail.getLatLngs().map(l=>[l.lat,l.lng]);if(t.length>1)h+=`<path d="${yol(t)}" fill="none" stroke="#ffbf5e" stroke-width="3" stroke-opacity=".8" stroke-linejoin="round"/>`}
+  if(RT.wps.length>1){for(let i=0;i<RT.wps.length-1;i++){const done=RT.nav&&i+1<RT.next;h+=`<path d="${yol([RT.wps[i].p,RT.wps[i+1].p])}" fill="none" stroke="${done?'#5b6496':'#ffbf5e'}" stroke-width="3"/>`}
+    RT.wps.forEach((w,i)=>{const q=xy(w.p);h+=`<circle cx="${q[0]}" cy="${q[1]}" r="${w.auto?3:5}" fill="#0c1230" stroke="#ffbf5e" stroke-width="2"/>`})}
+  if(EK.prj&&NAV.sog>=0.8){const P0=toXY([NAV.lat,NAV.lon]),r=NAV.cog*Math.PI/180,v=NAV.sog*KNMS,at=m=>toLL([P0[0]+Math.sin(r)*v*m*60,P0[1]+Math.cos(r)*v*m*60]);
+    h+=`<path d="${yol([[NAV.lat,NAV.lon],at(15)])}" fill="none" stroke="#ffbf5e" stroke-width="2" stroke-dasharray="6 6"/>`;
+    [5,10,15].forEach(m=>{const q=xy(at(m));h+=`<circle cx="${q[0]}" cy="${q[1]}" r="3.5" fill="#0c1230" stroke="#ffbf5e" stroke-width="2"/><text x="${+q[0]+7}" y="${+q[1]+4}">${m} dk</text>`})}
+  if(IZ.sec&&IZ.mk){const q=xy([IZ.mk.getLatLng().lat,IZ.mk.getLatLng().lng]);h+=`<circle cx="${q[0]}" cy="${q[1]}" r="7" fill="#c792ff" stroke="#fff" stroke-width="2"/>`}
+  sv.innerHTML=h}
 function mtLoad(){$('#mtf').style.transform='';$('#mtf').src=mtUrl();mtBoat()}
 function mtCenter(){MTV.lat=NAV.lat;MTV.lon=NAV.lon;mtLoad()}
-function applyMT(){const on=MAPCFG.base==='mt';$('#mtf').hidden=!on;$('#mtBtns').hidden=!on;$('#mtDrag').hidden=!on||MTV.pick;if(!on){$('#mtBoat').hidden=true;return}
+function applyMT(){const on=MAPCFG.base==='mt';$('.map-wrap').classList.toggle('mt-on',on);$('#mtf').hidden=!on;$('#mtBtns').hidden=!on;$('#mtDrag').hidden=!on||MTV.pick;if(!on){$('#mtBoat').hidden=true;$('#mtSvg').toggleAttribute('hidden',true);return}
   TS.prov='MarineTraffic (gömülü)';if(!$('#mtf').src)mtCenter();else mtBoat()}
 $('#mtNew').onclick=()=>{if(MTV.lat==null){MTV.lat=NAV.lat;MTV.lon=NAV.lon}window.open(`https://www.marinetraffic.com/en/ais/home/centerx:${MTV.lon.toFixed(4)}/centery:${MTV.lat.toFixed(4)}/zoom:${MTV.z}`,'_blank','noopener')};
 $('#mtMe').onclick=()=>{if(MTV.pick)$('#mtPick').click();mtCenter()};
@@ -2295,7 +2312,7 @@ async function izListe(){const el=$('#izList');let a=[];try{a=await izHepsi()}ca
   if(!a.length){el.innerHTML='<p class="note">Henüz kayıtlı seyir yok. GPS açıkken seyirler kendiliğinden kaydedilir.</p>';return}
   el.innerHTML=a.map(r=>`<button type="button" class="iz-row${IZ.sec&&IZ.sec.id===r.id?' sec':''}" data-id="${r.id}"><b>${tarihYaz(r.t0)}${IZ.cur&&IZ.cur.id===r.id?' · sürüyor':''}</b><small>${f2(r.dist/NM)} nm · ${sureKisa(r.t1-r.t0)} · maks ${f1(r.max)} kn</small></button>`).join('');
   el.querySelectorAll('.iz-row').forEach(b=>b.onclick=()=>izSec(a.find(r=>r.id===+b.dataset.id)))}
-function izBirak(){izDur();if(IZ.lay&&map)map.removeLayer(IZ.lay);if(IZ.mk&&map)map.removeLayer(IZ.mk);IZ.lay=IZ.mk=IZ.sec=null;$('#izOy').hidden=true}
+function izBirak(){izDur();if(IZ.lay&&map)map.removeLayer(IZ.lay);if(IZ.mk&&map)map.removeLayer(IZ.mk);IZ.lay=IZ.mk=IZ.sec=null;$('#izOy').hidden=true;if(MAPCFG.base==='mt')mtBoat()}
 function izSec(r){if(!r||!map)return;izBirak();IZ.sec=r;IZ.t=0;
   const ll=r.p.map(q=>[q[0],q[1]]);IZ.lay=LF.polyline(ll,{color:'#c792ff',weight:3.5,opacity:.95,interactive:false}).addTo(map);
   IZ.mk=LF.circleMarker(ll[0],{radius:7,color:'#fff',weight:2,fillColor:'#c792ff',fillOpacity:1,interactive:false}).addTo(map);
@@ -2305,7 +2322,7 @@ function izSec(r){if(!r||!map)return;izBirak();IZ.sec=r;IZ.t=0;
 function izKonum(){const r=IZ.sec;if(!r)return;const p=r.p,T=p[p.length-1][2]||1;IZ.t=Math.max(0,Math.min(T,IZ.t));
   let lo=0,hi=p.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(p[m][2]<=IZ.t)lo=m;else hi=m}
   const a=p[lo],b=p[hi],k=b[2]>a[2]?(IZ.t-a[2])/(b[2]-a[2]):0,pos=[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];
-  IZ.mk.setLatLng(pos);$('#izRng').value=Math.round(IZ.t/T*1000);
+  IZ.mk.setLatLng(pos);if(MAPCFG.base==='mt')mtBoat();$('#izRng').value=Math.round(IZ.t/T*1000);
   $('#izZ').textContent=new Date(r.t0+IZ.t*1000).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+' · '+f1(a[3]+(b[3]-a[3])*k)+' kn';
   if(IZ.play&&!map.getBounds().pad(-.1).contains(pos))map.panTo(pos)}
 function izDur(){IZ.play=false;cancelAnimationFrame(IZ.raf);$('#izOyna').textContent='▶ Oynat'}
