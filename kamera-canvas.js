@@ -38,10 +38,10 @@ function ac(o){
 
   /* ---- ses (isteğe bağlı, o.ses:true; yalnız canlı): WebAudio, görüntüyle aynı zaman çapasına göre ---- */
   const AC=window.AudioContext||window.webkitAudioContext;
-  const SES=o.ses&&o.canli&&AC?{ctx:null,kazanc:null,acik:!!o.sesAcik,kaynak:new Set(),sink:null}:null;
+  const SES=o.ses&&o.canli&&AC?{ctx:null,kazanc:null,acik:!!o.sesAcik,kaynak:new Set(),sink:null,sonraki:0}:null;
   if(SES){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}   /* iPhone sessiz anahtarında da çalsın */
-    try{SES.ctx=new AC();SES.kazanc=SES.ctx.createGain();SES.kazanc.gain.value=o.sesSeviye??1;SES.kazanc.connect(SES.ctx.destination);SES.ctx.onstatechange=()=>{if(S.ses)durum('ses',{var:true})};if(SES.acik)SES.ctx.resume().catch(()=>{})}catch(e){SES.ctx=null}}
-  function sesSustur(){if(!SES)return;SES.kaynak.forEach(s=>{try{s.stop()}catch(e){}});SES.kaynak.clear()}
+    try{SES.ctx=new AC();SES.kazanc=SES.ctx.createGain();SES.kazanc.gain.value=o.sesSeviye??1;SES.kazanc.connect(SES.ctx.destination);SES.ctx.onstatechange=()=>{if(S.ses)durum('ses',{var:true})};if(SES.acik)SES.ctx.resume().catch(()=>{})}catch(e){try{SES.ctx&&SES.ctx.close().catch(()=>{})}catch(x){}SES.ctx=null}}
+  function sesSustur(){if(!SES)return;SES.kaynak.forEach(s=>{try{s.stop()}catch(e){}});SES.kaynak.clear();SES.sonraki=0}
   async function sesAkit(bas,benim){
     for await(const b of SES.sink.buffers(bas)){
       if(bitti||benim!==tur)return;
@@ -49,8 +49,11 @@ function ac(o){
       let ileri=S.ank.w+(b.timestamp-S.ank.t)*1000-performance.now();
       if(ileri>1500){await bekle(ileri-1000);if(bitti||benim!==tur)return;ileri=S.ank.w+(b.timestamp-S.ank.t)*1000-performance.now()}
       if(ileri<-80||ileri>8000||!SES.acik||SES.ctx.state!=='running')continue;   /* geç kalan / susturulmuş parça atlanır */
+      /* parçaları arka arkaya diz (boşluk/çakışma cızırtı yapar); ses görüntünün 50 ms'den fazla önüne geçerse parça atla, gerisinde kalırsa yeniden otur */
+      const simdi=SES.ctx.currentTime,hedef=simdi+Math.max(0,ileri)/1000;let an=hedef;
+      if(SES.sonraki>simdi){if(hedef<SES.sonraki-0.05)continue;if(hedef<SES.sonraki+0.05)an=SES.sonraki}
       const s=SES.ctx.createBufferSource();s.buffer=b.buffer;s.connect(SES.kazanc);
-      s.onended=()=>SES.kaynak.delete(s);SES.kaynak.add(s);s.start(SES.ctx.currentTime+Math.max(0,ileri)/1000)}}
+      s.onended=()=>SES.kaynak.delete(s);SES.kaynak.add(s);s.start(an);SES.sonraki=an+b.buffer.duration}}
   async function sesBasla(bas,benim,AudioBufferSink){
     try{const atr=await sinirli(input.getPrimaryAudioTrack(),5000);if(bitti||benim!==tur)return;
       if(!atr){S.ses=false;durum('ses',{var:false,neden:'yok'});return}
@@ -163,8 +166,8 @@ function ac(o){
     /* ses aç/kapat: düğme dokunuşu içinden çağrılmalı (tarayıcı sesi ancak dokunuşla başlatır). Ses izi varsa true döner. */
     sesCalisiyor:()=>!!(SES&&SES.ctx&&SES.acik&&SES.ctx.state==='running'),
     sesSeviye(v){if(SES&&SES.kazanc)SES.kazanc.gain.value=Math.max(0,Math.min(1,+v||0))},
-    ses(b){if(!SES||!SES.ctx)return false;SES.acik=!!b;if(b)SES.ctx.resume().catch(()=>{});else sesSustur();return S.ses!==false},
-    dur(){if(bitti)return;bitti=true;tur++;clearTimeout(bekci);clearInterval(tik);clearTimeout(kutuT);sesSustur();try{SES&&SES.ctx&&SES.ctx.close()}catch(e){}try{input&&input.dispose()}catch(e){}
+    ses(b){if(!SES||!SES.ctx)return false;SES.acik=!!b;if(b)SES.ctx.resume().catch(()=>{});else{sesSustur();SES.ctx.suspend().catch(()=>{})}return S.ses!==false},
+    dur(){if(bitti)return;bitti=true;tur++;clearTimeout(bekci);clearInterval(tik);clearTimeout(kutuT);sesSustur();try{SES&&SES.ctx&&SES.ctx.close().catch(()=>{})}catch(e){}try{input&&input.dispose()}catch(e){}
       cv.remove();if(bar)bar.remove();if(kutuEl)kutuEl.remove();son=null}}
 }
 window.KameraCanvas={ac,ayar,ayarla,destek,GECE};
