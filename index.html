@@ -234,7 +234,10 @@ dl.spec dt{color:var(--muted)}dl.spec dd{margin:0}
 .map-ctrl{position:absolute;left:10px;bottom:10px;z-index:1100;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:6px;max-width:calc(100% - 66px)}
 .menu-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:12px;font-size:12px;font-weight:600;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);color:var(--fg)}
 .menu-btn[aria-expanded="true"]{border-color:var(--warm);color:var(--warm)}
-.map-menu{display:grid;gap:6px;padding:8px;width:220px;max-width:100%}
+.map-menu{display:grid;gap:4px;padding:6px 8px 8px;width:230px;max-width:100%;max-height:70vh;overflow:auto}
+.mg>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:9px 6px;font-family:var(--f-display);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600;border-radius:8px}
+.mg>summary::-webkit-details-marker{display:none}.mg>summary::after{content:'›';font-size:16px;transition:transform .2s}.mg[open]>summary::after{transform:rotate(90deg)}.mg[open]>summary{color:var(--fg)}
+.mg+.mg{border-top:1px solid var(--line)}.mg-i{display:grid;gap:6px;padding:0 0 8px}
 .map-menu[hidden]{display:none}
 .map-menu button,.map-menu select{width:100%;justify-content:flex-start}
 .trip-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;border-top:1px solid var(--line);padding-top:7px}
@@ -258,8 +261,7 @@ dl.spec dt{color:var(--muted)}dl.spec dd{margin:0}
 .wind-ic .wb small{color:var(--muted);font-size:10.5px;font-weight:500}
 #windy{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:16px;z-index:1050;background:#0c1230}
 .map-wrap.windy-on .nav-ov,.map-wrap.windy-on .trip-ov,.map-wrap.windy-on .map-note{display:none}
-.map-wrap.windy-on .map-menu>*:not(#baseSel){display:none}
-.map-wrap.mt-on .map-menu>:is(#aisBtn,#izBtn,#prjBtn,#geceBtn,#demoBtn,#demoYeni):not([hidden]){display:flex}.map-wrap.mt-on .map-menu>:is(#demoHiz,#aisNm):not([hidden]){display:block}
+.map-wrap.windy-on:not(.mt-on) .map-menu [data-k]:not([data-windy]),.map-wrap.mt-on .map-menu [data-k]:not([data-mt]){display:none}
 #mtf{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:16px;z-index:1050;background:#0c1230}
 #mtSvg{position:absolute;inset:0;width:100%;height:100%;z-index:1075;pointer-events:none;overflow:hidden;border-radius:16px}#mtSvg[hidden]{display:none}
 #mtSvg text{font:600 10.5px var(--f-mono,monospace);fill:#ffbf5e;paint-order:stroke;stroke:#000;stroke-width:3px}
@@ -659,23 +661,31 @@ body.lay2 .rm-units.many{grid-template-columns:repeat(auto-fill,minmax(130px,1fr
       <div class="map-ctrl">
         <button type="button" id="menuBtn" class="menu-btn" aria-expanded="false" aria-controls="mapMenu" aria-label="Harita menüsü"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Menü</span></button>
         <div class="map-menu glass" id="mapMenu" hidden>
-        <button type="button" id="gpsBtn">Telefon GPS'ini kullan</button>
-        <button type="button" id="ancBtn">Demir alarmı</button>
-        <button type="button" id="followBtn" aria-pressed="true">Tekneyi takip et</button>
-        <button type="button" id="rtBtn" aria-pressed="false">Rota planla</button>
-        <button type="button" id="prjBtn" aria-pressed="true">Rota çizgisi (5/10/15 dk)</button>
-        <button type="button" id="izBtn">Geçmiş seyirler</button>
-        <button type="button" id="koyBtn" aria-pressed="false">Korunaklı yerler (rüzgâra göre)</button>
-        <button type="button" id="geceBtn" aria-pressed="false">Gece modu (kırmızı)</button>
-        <button type="button" id="demoBtn" aria-pressed="false">Demo seyir</button>
-        <select id="demoHiz" aria-label="Demo hızı" hidden><option value="1">Demo hızı: gerçek</option><option value="3">Demo hızı: ×3</option><option value="10">Demo hızı: ×10</option></select>
-        <button type="button" id="demoYeni" hidden>Sahte gemi ekle (uyarı denemesi)</button>
-        <button type="button" id="resetTrip">Seyri sıfırla</button>
-        <select id="baseSel" aria-label="Harita türü"><option value="koyu">Harita: Koyu</option><option value="sokak">Harita: Sokak</option><option value="uydu">Harita: Uydu</option><option value="deniz">Harita: Deniz</option><option value="derinlik">Harita: Derinlik</option><option value="okyanus">Harita: Okyanus (MapTiler)</option><option value="windy">Rüzgâr: Windy ECMWF</option></select>
-        <button type="button" id="seaBtn" aria-pressed="true">Deniz işaretleri</button>
-        <button type="button" id="aisBtn" aria-pressed="false">Yakın gemiler (AIS)</button>
-        <select id="aisNm" aria-label="AIS yarıçapı" hidden><option value="2">AIS: 2 mil</option><option value="5" selected>AIS: 5 mil</option><option value="10">AIS: 10 mil</option></select>
-        <select id="isoSel" aria-label="Derinlik eğrileri"><option value="">Eğriler: kapalı</option><option value="emodnet">Eğriler: EMODnet</option><option value="marmara">Eğriler: Marmara 2–1000 m</option><option value="osm">Eğriler: OpenSeaMap</option></select>
+        <details class="mg" data-g="seyir" data-k data-mt><summary>Seyir</summary><div class="mg-i">
+          <button type="button" id="rtBtn" data-k aria-pressed="false">Rota planla</button>
+          <button type="button" id="prjBtn" data-k data-mt aria-pressed="true">Rota çizgisi (5/10/15 dk)</button>
+          <button type="button" id="followBtn" data-k aria-pressed="true">Tekneyi takip et</button>
+          <button type="button" id="izBtn" data-k data-mt>Geçmiş seyirler</button>
+          <button type="button" id="resetTrip" data-k>Seyri sıfırla</button>
+        </div></details>
+        <details class="mg" data-g="guvenlik" data-k data-mt><summary>Güvenlik</summary><div class="mg-i">
+          <button type="button" id="ancBtn" data-k>Demir alarmı</button>
+          <button type="button" id="aisBtn" data-k data-mt aria-pressed="false">Yakın gemiler (AIS)</button>
+          <select id="aisNm" data-k data-mt aria-label="AIS yarıçapı" hidden><option value="2">AIS: 2 mil</option><option value="5" selected>AIS: 5 mil</option><option value="10">AIS: 10 mil</option></select>
+          <button type="button" id="koyBtn" data-k aria-pressed="false">Korunaklı yerler (rüzgâra göre)</button>
+        </div></details>
+        <details class="mg" data-g="harita" data-k data-mt data-windy><summary>Harita</summary><div class="mg-i">
+          <select id="baseSel" data-k data-mt data-windy aria-label="Harita türü"><option value="koyu">Harita: Koyu</option><option value="sokak">Harita: Sokak</option><option value="uydu">Harita: Uydu</option><option value="deniz">Harita: Deniz</option><option value="derinlik">Harita: Derinlik</option><option value="okyanus">Harita: Okyanus (MapTiler)</option><option value="windy">Rüzgâr: Windy ECMWF</option></select>
+          <button type="button" id="seaBtn" data-k aria-pressed="true">Deniz işaretleri</button>
+          <select id="isoSel" data-k aria-label="Derinlik eğrileri"><option value="">Eğriler: kapalı</option><option value="emodnet">Eğriler: EMODnet</option><option value="marmara">Eğriler: Marmara 2–1000 m</option><option value="osm">Eğriler: OpenSeaMap</option></select>
+          <button type="button" id="geceBtn" data-k data-mt data-windy aria-pressed="false">Gece modu (kırmızı)</button>
+        </div></details>
+        <details class="mg" data-g="diger" data-k data-mt><summary>Konum ve demo</summary><div class="mg-i">
+          <button type="button" id="gpsBtn" data-k>Telefon GPS'ini kullan</button>
+          <button type="button" id="demoBtn" data-k data-mt aria-pressed="false">Demo seyir</button>
+          <select id="demoHiz" data-k data-mt aria-label="Demo hızı" hidden><option value="1">Demo hızı: gerçek</option><option value="3">Demo hızı: ×3</option><option value="10">Demo hızı: ×10</option></select>
+          <button type="button" id="demoYeni" data-k data-mt hidden>Sahte gemi ekle (uyarı denemesi)</button>
+        </div></details>
         </div>
         <button type="button" class="anc-pill" id="ancPill" aria-label="Demir alarmı durumu"></button>
       </div>
@@ -2003,6 +2013,8 @@ async function fixRoute(onlyLand,only){if(RT.busy||RT.wps.length<2)return;RT.bus
   catch(e){toast('Rota hesaplanamadı: '+(e.message||e))}
   finally{RT.busy=false;RT.step='';routeChanged()}}
 function closeMapMenu(){const m=$('#mapMenu');if(m.hidden)return false;m.hidden=true;$('#menuBtn').setAttribute('aria-expanded','false');return true}
+(()=>{let ac;try{ac=JSON.parse(localStorage.getItem('tp-menu-acik')||'["seyir"]')}catch(e){ac=['seyir']}
+  document.querySelectorAll('#mapMenu .mg').forEach(d=>{d.open=ac.includes(d.dataset.g);d.addEventListener('toggle',()=>{const a=[...document.querySelectorAll('#mapMenu .mg[open]')].map(x=>x.dataset.g);try{localStorage.setItem('tp-menu-acik',JSON.stringify(a))}catch(e){}})})})();
 $('#menuBtn').onclick=()=>{const m=$('#mapMenu');m.hidden=!m.hidden;$('#menuBtn').setAttribute('aria-expanded',String(!m.hidden))};
 $('#rtBtn').onclick=()=>{closeMapMenu();ancOpen(false);RT.planning=!RT.planning;if(RT.planning){RT.nav=false;follow=false;$('#followBtn').setAttribute('aria-pressed','false')}routeChanged()};
 /* seyir sırasında: sıradaki noktaya varınca ilerle */
