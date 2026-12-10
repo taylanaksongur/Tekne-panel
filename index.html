@@ -214,6 +214,11 @@ dl.spec dt{color:var(--muted)}dl.spec dd{margin:0}
 .glass{background:color-mix(in srgb,var(--panel) 86%,transparent);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .nav-ov{position:absolute;top:10px;left:10px;z-index:1100;padding:12px 14px;display:grid;gap:8px;width:220px}
 .sogrow{display:flex;align-items:center;gap:10px}
+.nav-ov{cursor:pointer;user-select:none;-webkit-user-select:none}
+.nav-ov.kucuk{width:auto;padding:6px 12px 6px 6px;gap:0}
+.nav-ov.kucuk .navdl,.nav-ov.kucuk .trip-row{display:none}
+.nav-ov.kucuk .gauge{width:56px;height:48px}
+.nav-ov.kucuk .sog b{font-size:26px}
 .gauge{width:84px;height:72px;flex:none}
 .sog b{display:block;font-family:var(--f-display);font-size:34px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .sog span{font-size:12px;color:var(--muted)}
@@ -599,12 +604,12 @@ body.lay2 .rm-units.many{grid-template-columns:repeat(auto-fill,minmax(130px,1fr
       <div id="mtDrag" hidden></div>
       <div class="mt-btns" id="mtBtns" hidden><button type="button" id="mtMe">Konumum</button><button type="button" id="mtOut" aria-label="Uzaklaştır">−</button><button type="button" id="mtIn" aria-label="Yakınlaştır">+</button><button type="button" id="mtNew" title="Çerçevede açılmazsa MarineTraffic'i yeni sekmede aç">Yeni sekmede</button><button type="button" id="mtPick" aria-pressed="false">Gemi seç</button></div>
       <p class="windy-note glass" id="windyNote" hidden>Rüzgâr · Windy ECMWF · tekne konumu ortada</p>
-      <div class="nav-ov glass">
+      <div class="nav-ov glass kucuk" id="navOv" role="button" tabindex="0" aria-expanded="false" title="Ayrıntılar için dokun">
         <div class="sogrow">
           <svg class="gauge" viewBox="0 0 120 104" aria-hidden="true">
             <circle cx="60" cy="60" r="46" fill="none" stroke="#2a3266" stroke-width="10" stroke-linecap="round" stroke-dasharray="193 289" transform="rotate(150 60 60)"/>
             <circle id="gArc" cx="60" cy="60" r="46" fill="none" stroke="#ffbf5e" stroke-width="10" stroke-linecap="round" stroke-dasharray="0 289" transform="rotate(150 60 60)"/>
-            <text x="17" y="100" fill="#8c94c9" font-size="11" font-family="IBM Plex Mono, monospace">0</text><text x="92" y="100" fill="#8c94c9" font-size="11" font-family="IBM Plex Mono, monospace">40</text>
+            <text x="17" y="100" fill="#8c94c9" font-size="11" font-family="IBM Plex Mono, monospace">0</text><text x="92" y="100" fill="#8c94c9" font-size="11" font-family="IBM Plex Mono, monospace">30</text>
           </svg>
           <div class="sog"><b id="sog">--</b><span>knot · sürat</span></div>
         </div>
@@ -1358,7 +1363,10 @@ function drawWind(){const ok=WIND.sp!=null,k=ok?rzOf(WIND.dir):0;
   const icon=LF.divIcon({className:'wind-ic',iconSize:[0,0],iconAnchor:[-22,-14],html});
   if(!windMk)windMk=LF.marker([NAV.lat,NAV.lon],{icon,interactive:false,keyboard:false,zIndexOffset:500}).addTo(map);else windMk.setIcon(icon)}
 setInterval(()=>loadWind(false),60e3);
-function drawNav(){$('#sog').textContent=f1(NAV.sog);$('#gArc').setAttribute('stroke-dasharray',`${(193*Math.min(1,NAV.sog/40)).toFixed(1)} 289`);
+(function(){const k=document.getElementById('navOv');if(!k)return;let ac=false;try{ac=localStorage.getItem('navOvAcik')==='1'}catch(e){}
+  const set=v=>{ac=v;k.classList.toggle('kucuk',!v);k.setAttribute('aria-expanded',v);try{localStorage.setItem('navOvAcik',v?'1':'0')}catch(e){}};set(ac);
+  k.addEventListener('click',()=>set(!ac));k.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();set(!ac)}})})();
+function drawNav(){$('#sog').textContent=f1(NAV.sog);$('#gArc').setAttribute('stroke-dasharray',`${(193*Math.min(1,NAV.sog/30)).toFixed(1)} 289`);
   $('#cog').textContent=String(Math.round(NAV.cog)).padStart(3,'0')+'°';$('#lat').textContent=dm(NAV.lat,'K','G');$('#lon').textContent=dm(NAV.lon,'D','B');
   $('#gpsSrc').textContent=NAV.src==='gps'?(typeof USBG!=='undefined'&&USBG.on?'USB GPS':'Tablet GPS'):'Konum yok';if(NAV.src==='gps'&&WIND.at&&hav(WIND.at,[NAV.lat,NAV.lon])>5000)loadWind(true);
   const sec=(Date.now()-NAV.t0)/1000,h=sec/3600;$('#tDist').textContent=f2(NAV.dist/NM);$('#tTime').textContent=`${Math.floor(sec/3600)}:${String(Math.floor(sec/60)%60).padStart(2,'0')}`;
