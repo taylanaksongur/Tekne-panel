@@ -1,10 +1,10 @@
 /* The Moon Tekne Paneli servis çalışanı. Bozulursa: aşağıdaki satırı true yapın; kendini siler, önbellekleri boşaltır. */
 const KAPALI=false;
-const SURUM='1';
+const SURUM='2';
 const ONEK='tekne-panel-',AD=ONEK+SURUM;
 const HTML_ZAMAN=3000;
 const CDN=['cdnjs.cloudflare.com','cdn.jsdelivr.net','fonts.googleapis.com','fonts.gstatic.com'];
-const VERI=/\/(kiyi-[\w-]+|isaretler-istanbul)\.json$/;
+const VERI=/\/((kiyi-[\w-]+|isaretler-istanbul)\.json|leaflet-rotate\.js)$/;
 const kok=new URL('./',self.registration.scope).href,anaSayfa=kok+'index.html';
 
 self.addEventListener('install',e=>{self.skipWaiting()});
