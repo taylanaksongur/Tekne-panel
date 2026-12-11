@@ -557,9 +557,17 @@ body.big #mapMenu{width:170px}
 #mapMenu .mg>summary{padding:12px 8px;min-height:44px}
 #mapMenu .mg>summary::after{transform:none}
 #mapMenu .mg[open]>summary{background:color-mix(in srgb,var(--accent,#4a63ff) 22%,transparent);color:var(--fg)}
-#map .leaflet-control-rotate-arrow{filter:invert(1)}
 #mapMenu .mg-i{position:absolute;left:calc(100% + 8px);bottom:0;width:max(160px,min(250px,calc(100cqw - 186px)));max-height:calc(100cqh - 80px);overflow-y:auto;padding:8px;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 94%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(0,0,0,.45)}
 body.big #mapMenu .mg-i{width:min(280px,calc(100cqw - 206px))}
+
+/* sağ alt: konum/takip ve yön düğmeleri (Google Haritalar gibi); MarineTraffic dönen kap */
+.yon-kol{position:absolute;right:10px;bottom:146px;z-index:1100;display:grid;gap:10px}
+.map-wrap.mt-on .yon-kol{bottom:14px}.map-wrap.windy-on:not(.mt-on) .yon-kol{display:none}
+.yon-btn{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;align-content:center;gap:0;padding:0;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);color:var(--fg);font:700 9.5px/1.1 var(--f-body);letter-spacing:.02em;box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:pointer}
+.yon-btn svg{transition:transform .35s}#konumBtn[aria-pressed="true"]{color:#4fc3ff;border-color:#4fc3ff}
+#yonBtn[data-mod="rota"]{color:var(--warm);border-color:var(--warm)}#yonBtn[data-mod="pusula"]{color:#4fc3ff;border-color:#4fc3ff}
+#mtDon{position:absolute;left:50%;top:50%;width:var(--mtd,100%);height:var(--mtd,100%);transform:translate(-50%,-50%) rotate(var(--mtaci,0deg));z-index:1050;pointer-events:none}
+#mtDon #mtf{pointer-events:auto}#mtDon.don #mtf,#mtDon.don #mtSvg{border-radius:0}
 </style>
 
 <div class="app">
@@ -628,10 +636,11 @@ body.big #mapMenu .mg-i{width:min(280px,calc(100cqw - 206px))}
     <div class="map-wrap">
       <div id="map" aria-label="Tekne konumu haritası"></div>
       <iframe id="windy" title="Windy rüzgâr tahmini (ECMWF)" hidden loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-      <iframe id="mtf" title="MarineTraffic gemi haritası" hidden referrerpolicy="no-referrer-when-downgrade"></iframe>
+      <div id="mtDon"><iframe id="mtf" title="MarineTraffic gemi haritası" hidden referrerpolicy="no-referrer-when-downgrade"></iframe>
       <svg id="mtSvg" hidden aria-hidden="true"></svg>
-      <div id="mtBoat" hidden aria-hidden="true"><svg viewBox="0 0 34 34" width="34" height="34"><path d="M17 3 L26 28 L17 23 L8 28 Z" fill="#ffbf5e" stroke="#2a1a05" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+      <div id="mtBoat" hidden aria-hidden="true"><svg viewBox="0 0 34 34" width="34" height="34"><path d="M17 3 L26 28 L17 23 L8 28 Z" fill="#ffbf5e" stroke="#2a1a05" stroke-width="1.5" stroke-linejoin="round"/></svg></div></div>
       <div id="mtDrag" hidden></div>
+      <div class="yon-kol"><button type="button" id="konumBtn" class="yon-btn" aria-pressed="true" aria-label="Tekneye ortala ve takip et"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button type="button" id="yonBtn" class="yon-btn" data-mod="kuzey"><svg id="yonIg" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2 L16.5 12 H7.5 Z" fill="#ff6b81"/><path d="M12 22 L7.5 12 H16.5 Z" fill="currentColor" opacity=".85"/></svg><span id="yonYazi">Kuzey</span></button></div>
       <div class="mt-btns" id="mtBtns" hidden><button type="button" id="mtMe">Konumum</button><button type="button" id="mtOut" aria-label="Uzaklaştır">−</button><button type="button" id="mtIn" aria-label="Yakınlaştır">+</button><button type="button" id="mtNew" title="Çerçevede açılmazsa MarineTraffic'i yeni sekmede aç">Yeni sekmede</button><button type="button" id="mtPick" aria-pressed="false">Gemi seç</button></div>
       <p class="windy-note glass" id="windyNote" hidden>Rüzgâr · Windy ECMWF · tekne konumu ortada</p>
       <div class="nav-ov glass kucuk" id="navOv" role="button" tabindex="0" aria-expanded="false" title="Ayrıntılar için dokun">
@@ -685,7 +694,6 @@ body.big #mapMenu .mg-i{width:min(280px,calc(100cqw - 206px))}
           <button type="button" id="koyBtn" data-k aria-pressed="false">Korunaklı yerler (rüzgâra göre)</button>
         </div></details>
         <details class="mg" data-g="harita" data-k data-mt data-windy><summary>Harita</summary><div class="mg-i">
-          <select id="yonSel" data-k aria-label="Harita yönü"><option value="kuzey">Yön: Kuzey yukarı</option><option value="rota">Yön: Rota yukarı</option><option value="pusula">Yön: Telefon pusulası</option></select>
           <select id="baseSel" data-k data-mt data-windy aria-label="Harita türü"><option value="koyu">Harita: Koyu</option><option value="sokak">Harita: Sokak</option><option value="uydu">Harita: Uydu</option><option value="deniz">Harita: Deniz</option><option value="derinlik">Harita: Derinlik</option><option value="okyanus">Harita: Okyanus (MapTiler)</option><option value="windy">Rüzgâr: Windy ECMWF</option></select>
           <button type="button" id="seaBtn" data-k aria-pressed="true">Deniz işaretleri</button>
           <select id="isoSel" data-k aria-label="Derinlik eğrileri"><option value="">Eğriler: kapalı</option><option value="emodnet">Eğriler: EMODnet</option><option value="marmara">Eğriler: Marmara 2–1000 m</option><option value="osm">Eğriler: OpenSeaMap</option></select>
@@ -1400,7 +1408,9 @@ const f1=v=>v.toFixed(1).replace('.',','),f2=v=>v.toFixed(2).replace('.',',');
 function onFix(lat,lon,sog,cog){const now=Date.now();try{ancTick(lat,lon)}catch(e){}
   if(NAV.last){const d=hav(NAV.last,[lat,lon]),dt=(now-NAV.lastT)/1000;if(d<3000){NAV.dist+=d;if(sog==null&&dt>0)sog=d/dt*KN;if((cog==null||isNaN(cog))&&d>2)cog=brg(NAV.last,[lat,lon])}}
   NAV.lat=lat;NAV.lon=lon;NAV.sog=sog||0;if(cog!=null&&!isNaN(cog))NAV.cog=cog;NAV.last=[lat,lon];NAV.lastT=now;NAV.max=Math.max(NAV.max,NAV.sog);
-  drawNav();if(MAPCFG.base==='mt'&&typeof mtBoat==='function')mtBoat();if(map){boatMk.setLatLng([lat,lon]);if(windMk)windMk.setLatLng([lat,lon]);const e=boatMk.getElement();boatRot();yonRota(false)
+  drawNav();if(MAPCFG.base==='mt'&&typeof mtBoat==='function'){mtBoat();
+    /* MarineTraffic takip: tekne ortadan uzaklaşınca harita yeniden ortalanır */
+    if(follow&&MTV.lat!=null&&!MTV.pick){const c=mtPx(MTV.lat,MTV.lon,MTV.z),q=mtPx(lat,lon,MTV.z),w=$('.map-wrap');if(Math.hypot(q[0]-c[0],q[1]-c[1])>0.2*Math.min(w.clientWidth,w.clientHeight))mtCenter()}}if(map){boatMk.setLatLng([lat,lon]);if(windMk)windMk.setLatLng([lat,lon]);const e=boatMk.getElement();boatRot();yonRota(false)
     navTick();trail.addLatLng([lat,lon]);const pts=trail.getLatLngs();if(pts.length>3000)trail.setLatLngs(pts.slice(-3000));if(follow)map.panTo([lat,lon],{animate:true,duration:.8})}ekFix(lat,lon)}
 /* rüzgâr: Open-Meteo ECMWF, tekne konumu */
 const WIND={sp:null,dir:null,gu:null,src:'',t:0,at:null};let windMk=null;
@@ -1412,21 +1422,41 @@ async function loadWind(force){const p=[NAV.lat,NAV.lon];if(!force&&WIND.at&&hav
     try{const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw 0;const c=(await r.json()).current;if(c.wind_speed_10m==null||c.wind_direction_10m==null)throw 0;
       Object.assign(WIND,{sp:c.wind_speed_10m,dir:c.wind_direction_10m,gu:c.wind_gusts_10m,src,t:Date.now(),at:p});drawWind();return}catch(e){}}
   WIND.t=Date.now();WIND.at=p;drawWind()}
-/* harita yönü: kuzey yukarı / rota yukarı (tekne rotası, 1 kn üstünde) / telefon pusulası; cihazda hatırlanır */
-const YON={mod:(()=>{try{const v=localStorage.getItem('tp-harita-yon');return['kuzey','rota','pusula'].includes(v)?v:'kuzey'}catch(e){return'kuzey'}})(),son:null,raf:0};
-const haritaAci=()=>map&&map.getBearing?map.getBearing():0;
-function boatRot(){const e=boatMk&&boatMk.getElement(),bt=e&&e.querySelector('.bt');if(bt)bt.style.transform=`rotate(${NAV.cog+haritaAci()}deg)`}
-function yonRota(zorla){if(YON.mod!=='rota'||!map||!map.setBearing)return;if(!zorla&&NAV.sog<1)return;
-  const b=(360-NAV.cog)%360;if(!zorla&&YON.son!=null&&Math.abs(((b-YON.son+540)%360)-180)<4)return;YON.son=b;map.setBearing(b)}
-function yonUygula(){$('#yonSel').value=YON.mod;if(!map||!map.setBearing)return;
-  if(map.compassBearing){if(YON.mod==='pusula'){map.compassBearing.enable();
-    /* iPhone pusula iznini yalnız dokunuşla verir: kayıtlı kip pusulaysa ilk dokunuşta yeniden iste */
-    if(!YON.dokun){YON.dokun=true;document.addEventListener('pointerup',()=>{if(YON.mod==='pusula'&&map.compassBearing)map.compassBearing.enable()},{once:true})}}
-    else map.compassBearing.disable()}
-  if(YON.mod==='kuzey')map.setBearing(0);else if(YON.mod==='rota'){YON.son=null;yonRota(true);follow=true;$('#followBtn').setAttribute('aria-pressed','true');map.panTo([NAV.lat,NAV.lon])}
-  boatRot();drawWind()}
+/* harita yönü (sağ alttaki düğme, dokundukça Kuzey → Rota → Pusula): Leaflet ve MarineTraffic haritası birlikte döner; cihazda hatırlanır.
+   aci = haritanın saat yönünde dönüşü (derece); ekranda kuzey bu açıyı gösterir. Rota yukarı: 360-rota (1 kn üstünde, ≥4° değişimde). */
+const YON={mod:(()=>{try{const v=localStorage.getItem('tp-harita-yon');return['kuzey','rota','pusula'].includes(v)?v:'kuzey'}catch(e){return'kuzey'}})(),aci:0,raf:0,pus:null,pusGeldi:false};
+const YON_AD={kuzey:'Kuzey',rota:'Rota',pusula:'Pusula'},YON_UZUN={kuzey:'Kuzey yukarı',rota:'Rota yukarı',pusula:'Telefon pusulası'};
+const haritaAci=()=>YON.aci;
+function boatRot(){const e=boatMk&&boatMk.getElement(),bt=e&&e.querySelector('.bt');if(bt)bt.style.transform=`rotate(${NAV.cog+YON.aci}deg)`}
+function mtDonBoyut(){const w=$('.map-wrap'),d=$('#mtDon');if(!w||!d)return;const D=YON.mod!=='kuzey'||YON.aci?Math.ceil(Math.hypot(w.clientWidth,w.clientHeight)):0;   /* kipe göre: kuzeye yakın oynamalarda MT baştan yüklenmez */
+  d.style.setProperty('--mtd',D?D+'px':'100%');d.style.setProperty('--mtaci',YON.aci+'deg');d.classList.toggle('don',!!D)}
+function aciUygula(b){b=((b%360)+360)%360;if(Math.abs(b-360)<.5)b=0;const degis=Math.abs(((b-YON.aci+540)%360)-180)>.1;YON.aci=b;
+  if(map&&map.setBearing&&Math.abs(((map.getBearing()-b+540)%360)-180)>.1)map.setBearing(b);
+  const eskiD=$('#mtDon')&&$('#mtDon').style.getPropertyValue('--mtd');mtDonBoyut();if(MAPCFG.base==='mt'&&$('#mtDon').style.getPropertyValue('--mtd')!==eskiD&&$('#mtf').src)mtLoad();else if(MAPCFG.base==='mt')mtBoat();
+  boatRot();if(degis)drawWind();const ig=$('#yonIg');if(ig)ig.style.transform=`rotate(${b}deg)`}
+function yonRota(zorla){if(YON.mod!=='rota')return;if(!zorla&&NAV.sog<1)return;
+  const b=(360-NAV.cog)%360;if(!zorla&&Math.abs(((b-YON.aci+540)%360)-180)<4)return;aciUygula(b)}
+/* telefon pusulası: iPhone webkitCompassHeading, Android deviceorientationabsolute; ekran yatayken ekran açısı eklenir */
+function pusulaOlay(e){let h=e.webkitCompassHeading;if(h==null&&e.absolute&&e.alpha!=null)h=360-e.alpha;if(h==null||isNaN(h))return;YON.pusGeldi=true;
+  const ek=(screen.orientation&&screen.orientation.angle)||window.orientation||0;h=(h+ek+360)%360;if(YON.mod!=='pusula')return;
+  const b=(360-h)%360;if(Math.abs(((b-YON.aci+540)%360)-180)<2||YON.raf)return;YON.raf=requestAnimationFrame(()=>{YON.raf=0;aciUygula(b)})}
+function pusulaAc(){if(YON.pus)return;const ac=()=>{if(YON.pus||YON.mod!=='pusula')return;YON.pus=pusulaOlay;addEventListener('deviceorientationabsolute',pusulaOlay);addEventListener('deviceorientation',pusulaOlay);
+    setTimeout(()=>{if(YON.mod==='pusula'&&!YON.pusGeldi)toast('Bu cihazda pusula bilgisi gelmiyor')},3000)};
+  const D=window.DeviceOrientationEvent;if(D&&typeof D.requestPermission==='function')D.requestPermission().then(r=>{if(r==='granted')ac();else{toast('Pusula izni verilmedi');yonSec('kuzey')}})
+    .catch(()=>document.addEventListener('pointerup',()=>{if(YON.mod==='pusula')pusulaAc()},{once:true}));   /* iPhone izni yalnız dokunuşla verir */
+  else ac()}
+function pusulaKapat(){if(!YON.pus)return;removeEventListener('deviceorientationabsolute',pusulaOlay);removeEventListener('deviceorientation',pusulaOlay);YON.pus=null}
+function yonUygula(){const b=$('#yonBtn');if(b){b.dataset.mod=YON.mod;$('#yonYazi').textContent=YON_AD[YON.mod];b.setAttribute('aria-label','Harita yönü: '+YON_UZUN[YON.mod]+' (değiştirmek için dokun)')}
+  if(YON.mod==='pusula')pusulaAc();else pusulaKapat();
+  if(YON.mod==='kuzey')aciUygula(0);else{if(YON.mod==='rota')yonRota(true);takipAc()}}
 function yonSec(m){YON.mod=m;try{localStorage.setItem('tp-harita-yon',m)}catch(e){}yonUygula()}
-$('#yonSel').onchange=e=>yonSec(e.target.value);
+$('#yonBtn').onclick=()=>{const s=['kuzey','rota','pusula'],m=s[(s.indexOf(YON.mod)+1)%3];yonSec(m);toast('Harita: '+YON_UZUN[m])};
+/* takip: haritayı tekneye ortalar ve konum geldikçe ortada tutar (elle kaydırınca durur; sağ alttaki düğme yeniden açar) */
+function takipAc(){follow=true;$('#followBtn').setAttribute('aria-pressed','true');if(MAPCFG.base==='mt')mtCenter();else if(map)map.panTo([NAV.lat,NAV.lon],{animate:true,duration:.6})}
+$('#konumBtn').onclick=()=>{takipAc();toast('Tekne ortalandı, takip açık')};
+{const b=$('#yonBtn');b.dataset.mod=YON.mod;$('#yonYazi').textContent=YON_AD[YON.mod]}
+{const w=$('.map-wrap');if(w&&window.ResizeObserver)new ResizeObserver(()=>{if(YON.mod!=='kuzey')mtDonBoyut()}).observe(w)}
+setInterval(()=>{const k=$('#konumBtn');if(k)k.setAttribute('aria-pressed',!!follow)},500);
 function drawWind(){const ok=WIND.sp!=null,k=ok?rzOf(WIND.dir):0;
   $('#windTxt').textContent=ok?`${Math.round(WIND.sp)} kn · ${RK[k]} ${RZ[k]}`:'alınamadı';
   if(!map||!LF)return;
@@ -1501,13 +1531,13 @@ function applySea(){if(!map)return;loadSeamarks().then(drawSeamarks);if(seaL){ma
   else if(MAPCFG.iso==='osm')isoL=LF.tileLayer.wms('https://depth.openseamap.org/geoserver/openseamap/wms',{layers:'openseamap:contour2,openseamap:contour',format:'image/png',transparent:true,version:'1.1.1',maxZoom:19,attribution:'© OpenSeaMap derinlik'}).addTo(map)}
 function showMap(){try{showMap0()}catch(e){lastErr=(e&&e.message||String(e))+' [showMap]';diag()}}
 function showMap0(){if(!LF){$('#mapNote').hidden=false;$('#mapNote').textContent='Harita kütüphanesi yüklenemedi. Sayfayı yenile.';drawNav();return}
-  if(!map){map=LF.map('map',{rotate:true,rotateControl:{closeOnZeroBearing:true,position:'bottomright',visualizePitch:false},touchRotate:false,shiftKeyRotate:false,pitchDrag:false,touchPitch:false,zoomControl:false,dragging:true,touchZoom:true,scrollWheelZoom:true,doubleClickZoom:true,boxZoom:true,keyboard:true}).setView([NAV.lat,NAV.lon],14);
+  if(!map){map=LF.map('map',{rotate:true,rotateControl:false,touchRotate:false,shiftKeyRotate:false,pitchDrag:false,touchPitch:false,zoomControl:false,dragging:true,touchZoom:true,scrollWheelZoom:true,doubleClickZoom:true,boxZoom:true,keyboard:true}).setView([NAV.lat,NAV.lon],14);
     applyBase();applySea();
     LF.control.zoom({position:'bottomright'}).addTo(map);
     trail=LF.polyline([],{color:'#ffbf5e',weight:3,opacity:.85}).addTo(map);
     boatMk=LF.marker([NAV.lat,NAV.lon],{icon:LF.divIcon({className:'boat-ic',iconSize:[34,34],iconAnchor:[17,17],html:'<svg class="bt" viewBox="0 0 34 34"><path d="M17 3 L26 28 L17 23 L8 28 Z" fill="#ffbf5e" stroke="#2a1a05" stroke-width="1.5" stroke-linejoin="round"/></svg>'})}).addTo(map);
-    map.on('dragstart',()=>{follow=false;$('#followBtn').setAttribute('aria-pressed','false')});map.on('rotate',()=>{if(YON.raf)return;YON.raf=requestAnimationFrame(()=>{YON.raf=0;boatRot();drawWind()})});
-    {const rc=document.querySelector('#map .leaflet-control-rotate');if(rc)rc.addEventListener('click',()=>yonSec('kuzey'),true)}yonUygula();drawWind();loadWind(false);initRoute();ancDraw();setTimeout(()=>{loadStatic()},600)}
+    map.on('dragstart',()=>{follow=false;$('#followBtn').setAttribute('aria-pressed','false')});
+    yonUygula();drawWind();loadWind(false);initRoute();ancDraw();setTimeout(()=>{loadStatic()},600)}
   setTimeout(()=>{map.invalidateSize();if(follow)map.setView([NAV.lat,NAV.lon])},60);drawNav()}
 new ResizeObserver(()=>{if(map)map.invalidateSize()}).observe($('#map'));
 $('#followBtn').onclick=e=>{follow=!follow;e.currentTarget.setAttribute('aria-pressed',follow);if(follow&&map)map.panTo([NAV.lat,NAV.lon])};
@@ -2186,7 +2216,7 @@ function mtBoat(dx=0,dy=0){const b=$('#mtBoat');if(MTV.lat==null||MTV.pick){b.hi
   b.style.transform=`translate(${p[0]-c[0]+dx}px,${p[1]-c[1]+dy}px) rotate(${NAV.cog||0}deg)`;mtCiz(dx,dy)}
 /* MarineTraffic görünümünün üstüne bizim çizimler: rota, rota çizgisi (5/10/15 dk), bu seyrin izi, seçili geçmiş seyir */
 function mtCiz(dx=0,dy=0){const sv=$('#mtSvg');if(MAPCFG.base!=='mt'||MTV.lat==null||MTV.pick){sv.toggleAttribute('hidden',true);return}sv.toggleAttribute('hidden',false);
-  const bb=sv.getBoundingClientRect(),W=bb.width,H=bb.height,c=mtPx(MTV.lat,MTV.lon,MTV.z),xy=ll=>{const p=mtPx(ll[0],ll[1],MTV.z);return[(p[0]-c[0]+W/2+dx).toFixed(1),(p[1]-c[1]+H/2+dy).toFixed(1)]};
+  const W=sv.clientWidth,H=sv.clientHeight,c=mtPx(MTV.lat,MTV.lon,MTV.z),xy=ll=>{const p=mtPx(ll[0],ll[1],MTV.z);return[(p[0]-c[0]+W/2+dx).toFixed(1),(p[1]-c[1]+H/2+dy).toFixed(1)]};
   const yol=pts=>pts.length<2?'':'M'+pts.map(q=>xy(q).join(' ')).join('L');let h='';
   if(IZ.sec)h+=`<path d="${yol(IZ.sec.p)}" fill="none" stroke="#c792ff" stroke-width="3.5" stroke-linejoin="round"/>`;
   if(trail){const t=trail.getLatLngs().map(l=>[l.lat,l.lng]);if(t.length>1)h+=`<path d="${yol(t)}" fill="none" stroke="#ffbf5e" stroke-width="3" stroke-opacity=".8" stroke-linejoin="round"/>`}
@@ -2197,7 +2227,7 @@ function mtCiz(dx=0,dy=0){const sv=$('#mtSvg');if(MAPCFG.base!=='mt'||MTV.lat==n
     [5,10,15].forEach(m=>{const q=xy(at(m));h+=`<circle cx="${q[0]}" cy="${q[1]}" r="3.5" fill="#0c1230" stroke="#ffbf5e" stroke-width="2"/><text x="${+q[0]+7}" y="${+q[1]+4}">${m} dk</text>`})}
   if(IZ.sec&&IZ.mk){const q=xy([IZ.mk.getLatLng().lat,IZ.mk.getLatLng().lng]);h+=`<circle cx="${q[0]}" cy="${q[1]}" r="7" fill="#c792ff" stroke="#fff" stroke-width="2"/>`}
   sv.innerHTML=h}
-function mtLoad(){$('#mtf').style.transform='';$('#mtf').src=mtUrl();mtBoat()}
+function mtLoad(){mtDonBoyut();$('#mtf').style.transform='';$('#mtf').src=mtUrl();mtBoat()}
 function mtCenter(){MTV.lat=NAV.lat;MTV.lon=NAV.lon;mtLoad()}
 function applyMT(){const on=MAPCFG.base==='mt';$('.map-wrap').classList.toggle('mt-on',on);$('#mtf').hidden=!on;$('#mtBtns').hidden=!on;$('#mtDrag').hidden=!on||MTV.pick;if(!on){$('#mtBoat').hidden=true;$('#mtSvg').toggleAttribute('hidden',true);return}
   TS.prov='MarineTraffic (gömülü)';if(!$('#mtf').src)mtCenter();else mtBoat()}
@@ -2208,7 +2238,8 @@ $('#mtOut').onclick=()=>{if(MTV.z>8){MTV.z--;mtLoad()}};
 $('#mtPick').onclick=e=>{MTV.pick=!MTV.pick;e.currentTarget.setAttribute('aria-pressed',MTV.pick);$('#mtDrag').hidden=MTV.pick;mtBoat();toast(MTV.pick?'Gemiye dokunarak bilgisini gör':'Kaydırma açık')};
 (()=>{const d=$('#mtDrag');let st=null;
   d.addEventListener('pointerdown',e=>{st={x:e.clientX,y:e.clientY,dx:0,dy:0};d.setPointerCapture(e.pointerId)});
-  d.addEventListener('pointermove',e=>{if(!st)return;st.dx=e.clientX-st.x;st.dy=e.clientY-st.y;$('#mtf').style.transform=`translate(${st.dx}px,${st.dy}px)`;mtBoat(st.dx,st.dy)});
+  d.addEventListener('pointermove',e=>{if(!st)return;const sx=e.clientX-st.x,sy=e.clientY-st.y,r=YON.aci*Math.PI/180;st.dx=sx*Math.cos(r)+sy*Math.sin(r);st.dy=-sx*Math.sin(r)+sy*Math.cos(r);   /* dönük haritada ekran sürüklemesini harita yönüne çevir */
+    if(Math.hypot(sx,sy)>6&&follow){follow=false;$('#followBtn').setAttribute('aria-pressed','false')}$('#mtf').style.transform=`translate(${st.dx}px,${st.dy}px)`;mtBoat(st.dx,st.dy)});
   const end=()=>{if(!st)return;const {dx,dy}=st;st=null;if(Math.hypot(dx,dy)<6){$('#mtf').style.transform='';mtBoat();return}
     const c=mtPx(MTV.lat,MTV.lon,MTV.z),ll=mtLL(c[0]-dx,c[1]-dy,MTV.z);MTV.lat=ll[0];MTV.lon=ll[1];mtLoad()};
   d.addEventListener('pointerup',end);d.addEventListener('pointercancel',end)})();
