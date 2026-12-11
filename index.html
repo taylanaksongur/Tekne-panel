@@ -550,6 +550,15 @@ body.lay2 .rm-units.many{grid-template-columns:repeat(auto-fill,minmax(130px,1fr
 .gs b{font-weight:600;color:var(--ok)}.gs.al b{color:var(--danger)}.gs.of b,.gs.of .n{color:var(--muted)}
 .gs.al{background:color-mix(in srgb,var(--danger) 12%,transparent);border-radius:10px;padding:0 8px}
 .gs .p{font:500 11.5px var(--f-mono);color:var(--muted);min-width:38px;text-align:right}.gs .p.z{color:var(--danger)}
+/* grup düğmeleri menünün sağında ayrı panelde açılır (aşağı uzamaz); tek grup açık */
+#mapMenu{position:relative;overflow:visible;max-height:none;width:150px}
+body.big #mapMenu{width:170px}
+#mapMenu .mg{position:static}
+#mapMenu .mg>summary{padding:12px 8px;min-height:44px}
+#mapMenu .mg>summary::after{transform:none}
+#mapMenu .mg[open]>summary{background:color-mix(in srgb,var(--accent,#4a63ff) 22%,transparent);color:var(--fg)}
+#mapMenu .mg-i{position:absolute;left:calc(100% + 8px);bottom:0;width:max(160px,min(250px,calc(100cqw - 186px)));max-height:calc(100cqh - 80px);overflow-y:auto;padding:8px;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 94%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+body.big #mapMenu .mg-i{width:min(280px,calc(100cqw - 206px))}
 </style>
 
 <div class="app">
@@ -2014,7 +2023,7 @@ async function fixRoute(onlyLand,only){if(RT.busy||RT.wps.length<2)return;RT.bus
   finally{RT.busy=false;RT.step='';routeChanged()}}
 function closeMapMenu(){const m=$('#mapMenu');if(m.hidden)return false;m.hidden=true;$('#menuBtn').setAttribute('aria-expanded','false');return true}
 (()=>{let ac;try{ac=JSON.parse(localStorage.getItem('tp-menu-acik')||'["seyir"]')}catch(e){ac=['seyir']}
-  document.querySelectorAll('#mapMenu .mg').forEach(d=>{d.open=ac.includes(d.dataset.g);d.addEventListener('toggle',()=>{const a=[...document.querySelectorAll('#mapMenu .mg[open]')].map(x=>x.dataset.g);try{localStorage.setItem('tp-menu-acik',JSON.stringify(a))}catch(e){}})})})();
+  document.querySelectorAll('#mapMenu .mg').forEach(d=>{d.open=Array.isArray(ac)&&ac[0]===d.dataset.g;d.addEventListener('toggle',()=>{if(d.open)document.querySelectorAll('#mapMenu .mg[open]').forEach(x=>{if(x!==d)x.open=false});const a=[...document.querySelectorAll('#mapMenu .mg[open]')].map(x=>x.dataset.g);try{localStorage.setItem('tp-menu-acik',JSON.stringify(a))}catch(e){}})})})();
 $('#menuBtn').onclick=()=>{const m=$('#mapMenu');m.hidden=!m.hidden;$('#menuBtn').setAttribute('aria-expanded',String(!m.hidden))};
 $('#rtBtn').onclick=()=>{closeMapMenu();ancOpen(false);RT.planning=!RT.planning;if(RT.planning){RT.nav=false;follow=false;$('#followBtn').setAttribute('aria-pressed','false')}routeChanged()};
 /* seyir sırasında: sıradaki noktaya varınca ilerle */
