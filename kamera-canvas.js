@@ -94,13 +94,16 @@ function ac(o){
 
   /* ---- akış: kareleri zamanına göre ver ---- */
   async function akit(bas,benim){
-    let t0=null,w0=0;
+    let t0=null,w0=0,atla=0;
     for await(const f of sink.canvases(bas)){
       if(bitti||benim!==tur)return;
       while(!S.oynuyor){await bekle(80);if(bitti||benim!==tur)return;t0=null}
       if(t0===null){t0=f.timestamp;w0=performance.now();S.ank={t:t0,w:w0}}
       let w=(f.timestamp-t0)*1000/S.hiz-(performance.now()-w0);
       if(w<-1500||w>8000){t0=f.timestamp;w0=performance.now();w=0;S.ank={t:t0,w:w0};sesSustur()}
+      /* cihaz yetişemiyorsa geç kalan kareyi çizme: oynatma zaman çizgisinde kalır, canlı yayının gerisine düşüp kopmaz */
+      else if(w<-60&&atla<8){atla++;S.atlanan=(S.atlanan||0)+1;continue}
+      atla=0;
       if(w>0)await bekle(w);
       if(bitti||benim!==tur)return;
       kareGeldi(f.canvas,f.timestamp)}
@@ -124,7 +127,7 @@ function ac(o){
     if(!await tr.canDecode())throw new Error('Bu cihaz '+tr.codec+' çözemiyor');
     sink=new CanvasSink(tr,{poolSize:3});
     const meta=await sinirli(tr.getDurationFromMetadata({skipLiveWait:true}),5000);if(bitti)return;
-    if(o.canli){const bas=meta!=null&&meta>4?meta-4:undefined,benim=++tur;akit(bas,benim).catch(hata);
+    if(o.canli){const geri=o.canliGeri||4,bas=meta!=null&&meta>geri?meta-geri:undefined,benim=++tur;akit(bas,benim).catch(hata);
       if(SES&&SES.ctx)sesBasla(bas,benim,AudioBufferSink);return}
     /* kayıt */
     S.bas=(await sinirli(tr.getFirstTimestamp(),6000))??0;
