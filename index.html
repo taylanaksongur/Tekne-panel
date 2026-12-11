@@ -366,6 +366,7 @@ body.big .anc-pill{font-size:14px;padding:11px 16px}
 .iz-oy .arow{display:flex;gap:6px}.iz-oy .arow .ab{flex:1}.iz-oy select{background:var(--panel-2);color:var(--fg);border:1px solid var(--line);border-radius:11px;padding:0 6px}
 .carp-ov{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:1200;display:grid;gap:2px;max-width:min(460px,calc(100% - 200px));padding:9px 14px;border-radius:12px;text-align:left;color:#fff;font:600 13px var(--f-body);border:1px solid;box-shadow:0 8px 24px -8px #000}
 .carp-ov[hidden]{display:none}.carp-ov span{font-weight:500;font-size:12px;opacity:.95}
+.carp-ov{touch-action:pan-y;transition:translate .18s,opacity .18s}.carp-ov .carp-ip{font-weight:500;font-size:10.5px;opacity:.7}
 .carp-ov.kirmizi{background:#b3202f;border-color:#ff6b81;animation:ancBlink 1s steps(2) infinite}.carp-ov.sari{background:#6b4a00;border-color:#ffbf5e}
 @container pane (max-width:500px){.carp-ov{top:auto;bottom:64px;left:10px;right:10px;transform:none;max-width:none}}
 .leaflet-tooltip.prj-t{background:none;border:0;box-shadow:none;padding:0 2px;color:#ffbf5e;font:600 10.5px var(--f-mono,monospace);text-shadow:0 0 3px #000,0 0 3px #000}
@@ -568,6 +569,7 @@ body.big #mapMenu .mg-i{width:min(280px,calc(100cqw - 206px))}
 #yonBtn[data-mod="rota"]{color:var(--warm);border-color:var(--warm)}#yonBtn[data-mod="pusula"]{color:#4fc3ff;border-color:#4fc3ff}
 #mtDon{position:absolute;left:50%;top:50%;width:var(--mtd,100%);height:var(--mtd,100%);transform:translate(-50%,-50%) rotate(var(--mtaci,0deg));z-index:1050;pointer-events:none}
 #mtDon #mtf{pointer-events:auto}#mtDon.don #mtf,#mtDon.don #mtSvg{border-radius:0}
+.koy-ic{position:relative}.koy-ic .koy-saat{position:absolute;left:50%;top:27px;transform:translateX(-50%);white-space:nowrap;padding:1px 6px;border-radius:8px;border:1px solid;background:rgba(8,12,32,.88);font:700 10.5px/1.4 var(--f-mono,monospace);pointer-events:none}
 </style>
 
 <div class="app">
@@ -2320,7 +2322,9 @@ $('#prjBtn').setAttribute('aria-pressed',EK.prj);
 $('#prjBtn').onclick=()=>{EK.prj=!EK.prj;localStorage.setItem('tp-prj',EK.prj?'1':'0');$('#prjBtn').setAttribute('aria-pressed',EK.prj);prjCiz()};
 
 /* 2) AIS çatışma uyarısı: rotamdaki/yönümdeki gemiler, en yakın geçiş (CPA) ve zamanı (TCPA) */
-const CARP={son:null,t:0,sesli:new Set(),renk:new Map(),lay:null,iv:null,ilk:null};
+const CARP={son:null,t:0,sesli:new Set(),renk:new Map(),lay:null,iv:null,ilk:null,ilkSev:0,kapali:new Map()};
+/* kaydırarak kapatılan uyarı: o gemi 15 dk susar; risk büyürse (sarı → kırmızı) yeniden çıkar */
+const carpKapali=r=>{const k=CARP.kapali.get(r.g.mmsi);if(!k)return false;if(Date.now()-k.t>15*60e3||r.sev>k.sev){CARP.kapali.delete(r.g.mmsi);return false}return true};
 const CARP_M=400;/* bu mesafeden yakın geçecek gemi risklidir */
 function aisIc(g,col){const yon=g.pruva??g.rota;return LF.divIcon({className:'ais-ic',iconSize:[30,30],iconAnchor:[15,15],html:`<svg width="30" height="30" viewBox="-15 -15 30 30">${yon==null?`<circle r="5" fill="${col}" stroke="#0b1030" stroke-width="1.5"/>`:`<path transform="rotate(${+yon})" d="M0-12L7 9L0 5L-7 9Z" fill="${col}" stroke="#0b1030" stroke-width="1.5" stroke-linejoin="round"/>`}</svg>`})}
 function aisVeri(v){CARP.son=v.gemiler||[];CARP.t=Date.now();CARP.renk.clear();carpTara();if(!CARP.iv)CARP.iv=setInterval(()=>{if(AIS.on)carpTara()},2000)}
@@ -2345,14 +2349,22 @@ function carpGoster(risk){const el=$('#carpOv');
   for(const r of risk){const col=r.sev===2?'#ff4d5e':'#ffbf5e';
     CARP.lay.addLayer(LF.polyline([toLL(r.Ps),toLL(r.Pt)],{color:col,weight:2,dashArray:'4 5',interactive:false}));
     CARP.lay.addLayer(LF.circleMarker(toLL([(r.Pt[0]+r.Pm[0])/2,(r.Pt[1]+r.Pm[1])/2]),{radius:7,color:col,weight:2,fill:false,interactive:false}))}
-  const kir=risk.filter(r=>r.sev===2);
+  const kir=risk.filter(r=>r.sev===2&&!carpKapali(r));
   for(const r of kir)if(!CARP.sesli.has(r.g.mmsi)){CARP.sesli.add(r.g.mmsi);try{beep();setTimeout(beep,700);setTimeout(beep,1400);navigator.vibrate&&navigator.vibrate([400,150,400,150,400])}catch(e){}}
   for(const id of [...CARP.sesli])if(!kir.some(r=>r.g.mmsi===id))CARP.sesli.delete(id);
   uyari('ais-carpisma',kir.length>0,kir.length?'Çatışma riski: '+(kir[0].g.ad||kir[0].g.mmsi):'','tehlike');
-  if(!risk.length){el.hidden=true;CARP.ilk=null;return}
-  const r=risk[0];CARP.ilk=r.g.mmsi;el.hidden=false;el.className='carp-ov '+(r.sev===2?'kirmizi':'sari');
-  el.innerHTML=`<b>⚠ ${esc(r.g.ad||String(r.g.mmsi))}</b><span>${r.dist<150?'çok yakın':sureYaz(r.tc)+' sonra'} · en yakın ${mYaz(r.cpa)} · ${r.bas?'şu an '+mYaz(r.dist):yonAd(r.rel)}${risk.length>1?' · +'+(risk.length-1)+' gemi':''}</span>`}
-$('#carpOv').onclick=()=>{const m=AIS.mk.get(CARP.ilk);if(m&&map){follow=false;$('#followBtn').setAttribute('aria-pressed','false');map.panTo(m.getLatLng());m.openPopup()}};
+  const gor=risk.filter(r=>!carpKapali(r));
+  if(!gor.length){el.hidden=true;CARP.ilk=null;return}
+  const r=gor[0];CARP.ilk=r.g.mmsi;CARP.ilkSev=r.sev;if(!CARP.surukle){el.style.translate='';el.style.opacity=''}el.hidden=false;el.className='carp-ov '+(r.sev===2?'kirmizi':'sari');
+  el.innerHTML=`<b>⚠ ${esc(r.g.ad||String(r.g.mmsi))}</b><span>${r.dist<150?'çok yakın':sureYaz(r.tc)+' sonra'} · en yakın ${mYaz(r.cpa)} · ${r.bas?'şu an '+mYaz(r.dist):yonAd(r.rel)}${gor.length>1?' · +'+(gor.length-1)+' gemi':''}</span><small class="carp-ip">Kapatmak için sağa ya da sola kaydır</small>`}
+(()=>{const el=$('#carpOv');let st=null;
+  el.addEventListener('pointerdown',e=>{st={x:e.clientX,dx:0};CARP.surukle=true;el.style.transition='none';el.setPointerCapture(e.pointerId)});
+  el.addEventListener('pointermove',e=>{if(!st)return;st.dx=e.clientX-st.x;el.style.translate=st.dx+'px 0';el.style.opacity=String(Math.max(.25,1-Math.abs(st.dx)/260))});
+  const bit=()=>{if(!st)return;const dx=st.dx;st=null;CARP.surukle=false;el.style.transition='';if(Math.abs(dx)>6)CARP.kaydi=Date.now();
+    if(Math.abs(dx)>90&&CARP.ilk!=null){CARP.kapali.set(CARP.ilk,{sev:CARP.ilkSev,t:Date.now()});el.style.translate=(dx>0?'':'-')+'120% 0';el.style.opacity='0';setTimeout(()=>carpTara(),180);toast('Uyarı 15 dk gizlendi; risk artarsa yeniden çıkar')}
+    else{el.style.translate='';el.style.opacity=''}};
+  el.addEventListener('pointerup',bit);el.addEventListener('pointercancel',bit)})();
+$('#carpOv').onclick=()=>{if(Date.now()-(CARP.kaydi||0)<400)return;const m=AIS.mk.get(CARP.ilk);if(m&&map){follow=false;$('#followBtn').setAttribute('aria-pressed','false');map.panTo(m.getLatLng());m.openPopup()}};
 $('#aisBtn').addEventListener('click',()=>{audUnlock();if(!AIS.on){CARP.son=null;carpGoster([])}});
 
 /* 3) iz kaydı: her seyir IndexedDB'de; listeden seçip haritada oynat */
@@ -2405,31 +2417,55 @@ $('#izRng').oninput=e=>{if(!IZ.sec)return;IZ.t=+e.target.value/1000*(IZ.sec.p[IZ
 $('#izSil').onclick=async e=>{const b=e.currentTarget;if(!IZ.sec)return;if(!b.dataset.on){b.dataset.on='1';b.textContent='Emin misin? Sil';setTimeout(()=>{b.dataset.on='';b.textContent='Sil'},3000);return}
   const id=IZ.sec.id;if(IZ.cur&&IZ.cur.id===id)IZ.cur=null;try{await izSil(id)}catch(err){}izBirak();izListe();toast('Seyir silindi')};
 
-/* 4) korunaklı yer: harita merkezinin çevresinde, şu anki rüzgâra kapalı kıyı yakını noktalar */
-const KOY={on:false,lay:null};
-const koyIc=()=>LF.divIcon({className:'koy-ic',iconSize:[26,26],iconAnchor:[13,13],html:'<svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="11" fill="#0f3b2e" stroke="#36d39a" stroke-width="1.5"/><g fill="none" stroke="#36d39a" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="7" r="1.8"/><path d="M12 9v9M8 11h8M6.5 14.5a5.5 5.5 0 0 0 11 0"/></g></svg>'});
+/* 4) korunaklı yer: harita merkezinin çevresinde rüzgâra kapalı kıyı yakını noktalar.
+   Önümüzdeki 24 saatin rüzgâr tahmini dönemlere ayrılır (yön 45°'den çok ve en az 3 saat dönerse yeni dönem); en çok iki dönem:
+   yeşil = şimdiki rüzgâr, mavi = rüzgâr dönünce. İki dönemde de korunaklı yer tek işaretle tüm aralığı gösterir. */
+const KOY={on:false,lay:null},KOY_RENK=['#36d39a','#4fc3ff'];
+const koyIc=(col,yazi)=>LF.divIcon({className:'koy-ic',iconSize:[26,26],iconAnchor:[13,13],html:`<svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="11" fill="#0c1a2e" stroke="${col}" stroke-width="1.8"/><g fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="7" r="1.8"/><path d="M12 9v9M8 11h8M6.5 14.5a5.5 5.5 0 0 0 11 0"/></g></svg><span class="koy-saat" style="border-color:${col};color:${col}">${yazi}</span>`});
+const aciFark=(a,b)=>Math.abs(((a-b+540)%360)-180);
+const aciOrt=d=>{let x=0,y=0;for(const a of d){x+=Math.sin(a*Math.PI/180);y+=Math.cos(a*Math.PI/180)}return(Math.atan2(x,y)*180/Math.PI+360)%360};
+async function ruzgarTahmin(){const p=[NAV.lat,NAV.lon],base=`https://api.open-meteo.com/v1/forecast?latitude=${p[0].toFixed(3)}&longitude=${p[1].toFixed(3)}&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timezone=Europe%2FIstanbul&forecast_days=2`;
+  for(const u of [base+'&models=ecmwf_ifs025',base]){try{const r=await fetch(u,{cache:'no-store',signal:AbortSignal.timeout(6000)});if(!r.ok)throw 0;const h=(await r.json()).hourly,now=Date.now()-3600e3,out=[];
+    h.time.forEach((t,i)=>{const T=new Date(t+':00+03:00').getTime();if(T>=now&&out.length<25&&h.wind_direction_10m[i]!=null)out.push({t:T,d:h.wind_direction_10m[i],s:h.wind_speed_10m[i]})});if(out.length>3)return out}catch(e){}}
+  return null}
+function donemler(h,d0){const out=[];let cur={bas:h[0].t,son:h[0].t,d:[d0??h[0].d],s:[h[0].s]};
+  for(let i=1;i<h.length;i++){const x=h[i],m=aciOrt(cur.d);
+    const doner=i+3<=h.length&&x.s>=6&&aciFark(x.d,m)>45&&h.slice(i,i+3).every(y=>aciFark(y.d,m)>45||y.s<4);   /* kalıcı dönüş: en az 3 saat */
+    if(doner){cur.son=x.t;out.push(cur);if(out.length===2)break;cur={bas:x.t,son:x.t,d:[x.d],s:[x.s]}}else{cur.son=x.t+3600e3;if(x.s>=4){cur.d.push(x.d)}cur.s.push(x.s)}}
+  if(out.length<2)out.push(cur);return out.slice(0,2).map(o=>({bas:o.bas,son:o.son,dir:aciOrt(o.d),sp:Math.max(...o.s)}))}
+const saatYaz=(T,ilk)=>{const d=new Date(T),g=new Date();g.setHours(0,0,0,0);const gun=Math.floor((d-g)/864e5);if(ilk&&T<=Date.now()+30*60e3)return'Şimdi';return(gun===1?'yarın ':gun>1?'+'+gun+'g ':'')+String(d.getHours()).padStart(2,'0')+':00'};
 async function koyBul(){
   if(WIND.dir==null||WIND.sp==null){toast('Rüzgâr bilgisi yok, biraz sonra dene');return false}
   toast('Korunaklı yerler aranıyor…');await loadStatic();
   const c=map.getCenter(),C=[c.lat,c.lng];if(!SB.loaded||!CO.segs.length||!inSB([C])){toast('Bu bölgede kıyı verisi yok');return false}
+  const tah=await ruzgarTahmin();
+  const D=tah?donemler(tah,WIND.dir):[{bas:Date.now(),son:Date.now()+6*3600e3,dir:WIND.dir,sp:WIND.sp}];
+  D[0].dir=WIND.dir;D[0].sp=Math.max(D[0].sp,WIND.sp);   /* ilk dönemin yönü şu anki ölçüm */
   await new Promise(r=>setTimeout(r,30));
-  const P=toXY(C),R=9000,st=200,L=2500,w=WIND.dir,cand=[];
+  const P=toXY(C),R=9000,st=200,L=2500,taban=[];
   for(let i=-R;i<=R;i+=st)for(let j=-R;j<=R;j+=st){if(i*i+j*j>R*R)continue;const x=P[0]+i,y=P[1]+j;
     const d=clearAt(x,y,450);if(!(d>=60&&d<=350))continue;
     let liman=false;forSegs(x,y,x,y,250,s=>{if(s.k===1&&dPS(x,y,s)<250){liman=true;return false}});if(liman)continue;
-    if(landAt([x,y]).land)continue;
-    let worst=0;
-    for(const o of[-35,-17,0,17,35]){const a=(w+o)*Math.PI/180,B=[x+Math.sin(a)*L,y+Math.cos(a)*L];let best=1;
-      forSegsAlong([x,y],B,5,g=>{const t=crossT(x,y,B[0],B[1],g);if(t>=0&&t<best)best=t});worst=Math.max(worst,best*L);if(worst>1500)break}
-    if(worst<=1500)cand.push({x,y,d,f:worst})}
-  cand.sort((a,b)=>a.f-b.f||a.d-b.d);const sec=[];
-  for(const k of cand){if(sec.every(s=>Math.hypot(s.x-k.x,s.y-k.y)>800))sec.push(k);if(sec.length>=8)break}
+    if(landAt([x,y]).land)continue;taban.push({x,y,d})}
+  const acik=(k,w)=>{let worst=0;for(const o of[-35,-17,0,17,35]){const a=(w+o)*Math.PI/180,B=[k.x+Math.sin(a)*L,k.y+Math.cos(a)*L];let best=1;
+      forSegsAlong([k.x,k.y],B,5,g=>{const t=crossT(k.x,k.y,B[0],B[1],g);if(t>=0&&t<best)best=t});worst=Math.max(worst,best*L);if(worst>1500)break}return worst};
+  const sec=(liste,n,haric)=>{const out=[];for(const k of liste){if(out.concat(haric).every(s=>Math.hypot(s.x-k.x,s.y-k.y)>800))out.push(k);if(out.length>=n)break}return out};
+  const aday=D.map(o=>taban.map(k=>({...k,f:acik(k,o.dir)})).filter(k=>k.f<=1500).sort((a,b)=>a.f-b.f||a.d-b.d));
+  let ikisi=[],s1=[],s2=[];
+  if(D.length===2){const ikinci=new Map(aday[1].map(k=>[k.x+','+k.y,k]));
+    ikisi=sec(aday[0].filter(k=>ikinci.has(k.x+','+k.y)).map(k=>({...k,f2:ikinci.get(k.x+','+k.y).f})),3,[]);
+    s1=sec(aday[0],4-Math.min(ikisi.length,2),ikisi);s2=sec(aday[1],4-Math.min(ikisi.length,2),ikisi.concat(s1))}
+  else s1=sec(aday[0],6,[]);
   if(KOY.lay)KOY.lay.clearLayers();else KOY.lay=LF.layerGroup().addTo(map);
-  const ad=`${RZ[rzOf(w)]} (${RK[rzOf(w)]}) ${Math.round(WIND.sp)} kn`;
-  for(const k of sec){const ll=toLL([k.x,k.y]),u=hav([NAV.lat,NAV.lon],ll);
-    LF.marker(ll,{icon:koyIc(),keyboard:false}).bindPopup(`<b>${ad} rüzgârına kapalı</b><br>Rüzgâr yönünde açık su en çok ${Math.round(k.f)} m<br>Kıyıya ${Math.round(k.d)} m · tekneden ${f1(u/NM)} nm<br><small>Derinliği ve dibi haritadan kontrol et.</small>`).addTo(KOY.lay)}
-  toast(sec.length?`${ad}: ${sec.length} korunaklı yer`:`${ad}: yakında korunaklı yer bulunamadı`);
-  if(sec.length)map.fitBounds(KOY.lay.getLayers().map(m=>m.getLatLng()).concat([[NAV.lat,NAV.lon]]),{padding:[40,40],maxZoom:14});return true}
+  const rAd=o=>`${RZ[rzOf(o.dir)]} (${RK[rzOf(o.dir)]}) ${Math.round(o.sp)} kn`,ara=(a,b)=>`${saatYaz(a,true)}–${saatYaz(b)}`;
+  const koy=(k,col,yazi,ust)=>{const ll=toLL([k.x,k.y]),u=hav([NAV.lat,NAV.lon],ll);
+    LF.marker(ll,{icon:koyIc(col,yazi),keyboard:false}).bindPopup(`<b>${yazi} korunaklı</b><br>${ust}<br>Rüzgâr yönünde açık su en çok ${Math.round(Math.max(k.f,k.f2||0))} m<br>Kıyıya ${Math.round(k.d)} m · tekneden ${f1(u/NM)} nm<br><small>Derinliği ve dibi haritadan kontrol et.</small>`).addTo(KOY.lay)};
+  for(const k of ikisi)koy(k,KOY_RENK[0],ara(D[0].bas,D[1].son),`${rAd(D[0])}, sonra ${rAd(D[1])} — iki rüzgâra da kapalı`);
+  for(const k of s1)koy(k,KOY_RENK[0],ara(D[0].bas,D[0].son),`${rAd(D[0])} rüzgârına kapalı`+(D.length===2?`<br>${saatYaz(D[1].bas)} sonrası rüzgâr ${RZ[rzOf(D[1].dir)]}'ye dönüyor`:''));
+  for(const k of s2)koy(k,KOY_RENK[1],ara(D[1].bas,D[1].son),`${rAd(D[1])} rüzgârına kapalı (rüzgâr döndükten sonra)`);
+  const n=ikisi.length+s1.length+s2.length;
+  toast(n?(D.length===2?`Şimdi ${rAd(D[0])}: ${ikisi.length+s1.length} yer (yeşil) · ${saatYaz(D[1].bas)} sonrası ${rAd(D[1])}: ${s2.length+ikisi.length} yer${s2.length?' (mavi)':''}`:`${rAd(D[0])}: ${n} korunaklı yer (${ara(D[0].bas,D[0].son)})`):`${rAd(D[0])}: yakında korunaklı yer bulunamadı`);
+  if(n)map.fitBounds(KOY.lay.getLayers().map(m=>m.getLatLng()).concat([[NAV.lat,NAV.lon]]),{padding:[50,50],maxZoom:14});return true}
 $('#koyBtn').onclick=async()=>{closeMapMenu();if(KOY.on){KOY.on=false;if(KOY.lay)KOY.lay.clearLayers()}else if(map){follow=false;$('#followBtn').setAttribute('aria-pressed','false');KOY.on=await koyBul()}$('#koyBtn').setAttribute('aria-pressed',KOY.on)};
 
 /* 5) gece modu: tüm ekran kırmızı tonlarda (göz gece görüşünü kaybetmez) */
